@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { convertWeight, convertStateUnit } from './units.js'
+import { storedTarget, viewTarget } from './ex-unit.js'
 import { workoutVolume } from './history.ts'
 import { inventoryFor, withPlatePairs } from './plates.ts'
 
@@ -86,6 +87,113 @@ describe('convertStateUnit', () => {
     expect(back.targetW).toBe(77)
     expect(back.workouts[0].bw).toBe(78.6)
     expect(back.active.bw).toBe(78.6)
+  })
+})
+
+describe('convertStateUnit: Strideform routine sets', () => {
+  const slot = (base, rows) => ({
+    ...structuredClone(base), note: 'Keep me', rest: 55,
+    strideformSets: { v: 1, unit: 'kg', base: structuredClone(base), rows, extra: { value: 42 } },
+  })
+  const holds = () => slot({ id: 'hold', mode: 'time', sets: 3, sec: 30, weight: 0, side: true },
+    [30, 45, 90].map(sec => ({ sec, w: 0 })))
+  const convert = (cfg, to = 'lb', exUnit) => convertStateUnit({
+    unit: to === 'lb' ? 'kg' : 'lb', routines: [{ ex: [cfg] }], exUnit,
+  }, to).routines[0].ex[0]
+
+  it('keeps variable per-side holds valid through kg → lb → kg, even with no load', () => {
+    const cfg = holds()
+    const lb = convert(cfg)
+    expect(lb).toEqual({ ...cfg, strideformSets: { ...cfg.strideformSets, unit: 'lb' } })
+    expect(lb.strideformSets.rows.map(row => row.sec)).toEqual([30, 45, 90])
+    expect(convert(lb, 'kg')).toEqual(holds())
+    expect(cfg).toEqual(holds())
+  })
+
+  it('moves the base, pyramid and exact warm-up loads once, preserving row details and independent snapshots', () => {
+    const cfg = slot({
+      id: '0025', mode: 'reps', sets: 2, reps: 8, weight: 60, pyramid: [8, 'max'], pyramidWeight: [60, 80],
+      warmup: 'own', warmupSets: 1, warmupRows: [{ wp: 67, r: 5 }],
+    }, [{ w: 40, r: 5, phase: 'warmup' }, { w: 60, r: 8, rir: 2 }, { w: 80, r: 6, failure: true, rpe: 9, extra: 'keep' }])
+    cfg.strideformSets.base.warmupRows = [{ r: 5, wp: 67 }] // different object key order after sync
+    cfg.side = true // only affects timed holds
+    const before = structuredClone(cfg)
+    const lb = convert(cfg)
+    expect(lb.strideformSets).toEqual({
+      ...before.strideformSets, unit: 'lb',
+      base: { ...before.strideformSets.base, weight: 132.5, pyramidWeight: [132.5, 176.5] },
+      rows: [{ w: 88, r: 5, phase: 'warmup' }, { w: 132.5, r: 8, rir: 2 }, { w: 176.5, r: 6, failure: true, rpe: 9, extra: 'keep' }],
+    })
+    expect(convert(lb, 'kg')).toEqual(before)
+    expect(cfg).toEqual(before)
+    expect(lb.strideformSets.base.pyramidWeight).not.toBe(lb.pyramidWeight)
+    expect(lb.strideformSets.base.warmupRows[0]).not.toBe(lb.warmupRows[0])
+  })
+
+  it('keeps cardio rows unweighted and converts carried loads without changing distance', () => {
+    const run = slot({ id: 'run', mode: 'cardio', sets: 2, min: 3, speed: 10, km: 0.5 },
+      [{ min: 3, speed: 10, km: 0.5 }, { min: 5, speed: 12, km: 1 }])
+    expect(convert(run).strideformSets).toEqual({ ...run.strideformSets, unit: 'lb' })
+    const carry = slot({ id: 'carry', mode: 'distance', sets: 2, m: 20, weight: 10 }, [{ m: 20, w: 10 }, { m: 30, w: 20 }])
+    expect(convert(carry).strideformSets.rows).toEqual([{ m: 20, w: 22 }, { m: 30, w: 44 }])
+  })
+
+  it('uses the exercise pin for storage precision, leaving display and editing copies alone', () => {
+    const cfg = slot({ id: 'hold', mode: 'time', sets: 2, sec: 30, weight: 20.4117 },
+      [{ sec: 30, w: 20.4117 }, { sec: 60, w: 22.6796 }])
+    cfg.side = false
+    const S = { unit: 'kg', exUnit: { hold: { unit: 'lb' } } }
+    const shown = viewTarget(S, 'hold', cfg)
+    expect(shown.weight).toBe(45)
+    expect(shown.strideformSets).toBe(cfg.strideformSets)
+    expect(storedTarget(S, 'hold', shown, cfg)).toEqual(cfg)
+    const lb = convert(cfg, 'lb', S.exUnit)
+    expect(lb.strideformSets.base).toEqual({ ...cfg.strideformSets.base, weight: 45 })
+    expect(lb.strideformSets.rows).toEqual([{ sec: 30, w: 45 }, { sec: 60, w: 50 }])
+    expect(convert(lb, 'kg', S.exUnit)).toEqual(cfg)
+    const kgPin = slot({ id: 'lift', mode: 'reps', sets: 1, weight: 35, reps: 5 }, [{ r: 5, w: 35 }])
+    const exact = convert(kgPin, 'lb', { lift: 'kg' })
+    expect(exact.strideformSets.base.weight).toBe(77.1618)
+    expect(exact.strideformSets.rows[0].w).toBe(77.1618)
+    expect(convert(exact, 'kg', { lift: 'kg' })).toEqual(kgPin)
+  })
+
+  it('never refreshes an edited prescription, including side changes and nested warm-up edits', () => {
+    const cfg = holds()
+    for (const edit of [{ sec: 40 }, { sets: 2 }, { side: false }, { weight: 20 }, { id: 'other' }, { warmupRows: [] }]) {
+      expect(convert({ ...cfg, ...edit }).strideformSets).toBe(cfg.strideformSets)
+    }
+    delete cfg.strideformSets.base.side
+    expect(convert(cfg).strideformSets).toBe(cfg.strideformSets)
+    cfg.side = false
+    cfg.warmupRows = [{ r: 4, wp: 40 }]
+    cfg.strideformSets.base.warmupRows = [{ r: 5, wp: 40 }]
+    expect(convert(cfg).strideformSets).toBe(cfg.strideformSets)
+  })
+
+  it('prevents an old destination-unit snapshot regaining validity, including after rounding', () => {
+    const cfg = holds()
+    cfg.strideformSets.unit = 'lb'
+    expect(convert(cfg).strideformSets).toEqual({ ...cfg.strideformSets, base: null })
+    expect(cfg.strideformSets.base.sec).toBe(30)
+    const edited = holds()
+    edited.weight = 10.03
+    edited.strideformSets.base.weight = 10
+    const back = convert(convert(edited), 'kg')
+    expect(back.weight).toBe(10)
+    expect(back.strideformSets.base).toBeNull()
+    expect(edited.strideformSets.base.weight).toBe(10)
+  })
+
+  it('leaves unknown versions and malformed supplements untouched while converting the ordinary slot', () => {
+    const cfg = slot({ id: 'lift', mode: 'reps', sets: 1, weight: 60, reps: 5 }, [{ r: 5, w: 60 }])
+    const badRows = [null, [], [null], [[]], [{ done: false }], [{ w: 'oops' }], Array(201).fill({ r: 8 })]
+    for (const patch of [{ v: 2 }, { unit: 'lb' }, { base: null }, ...badRows.map(rows => ({ rows }))]) {
+      const saved = { ...cfg.strideformSets, ...patch }
+      const lb = convert({ ...cfg, strideformSets: saved })
+      expect(lb.weight).toBe(132.5)
+      expect(lb.strideformSets).toBe(saved)
+    }
   })
 })
 

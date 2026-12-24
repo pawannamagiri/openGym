@@ -131,6 +131,38 @@ const convBarWeights = (bw, from, to, own, convOf = () => v => convertWeight(v, 
   return out
 }
 
+// Match Strideform's ProfileWriter.planFields. The iPhone uses these exact rows only while
+// their saved prescription still matches the routine. JSON object key order can change in sync.
+const planKeys = ['id', 'mode', 'sets', 'reps', 'weight', 'sec', 'm', 'min', 'speed', 'km',
+  'pyramid', 'pyramidWeight', 'warmup', 'warmupRows', 'warmupSets']
+function planFields(slot) {
+  const fields = {}
+  for (const key of planKeys) if (slot[key] !== undefined) fields[key] = slot[key]
+  if (slot.mode === 'time' && slot.side === true) fields.side = true
+  return fields
+}
+function samePlan(a, b) {
+  if (a === b) return true
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false
+  const keys = Object.keys(a)
+  return keys.length === Object.keys(b).length && keys.every(key => Object.hasOwn(b, key) && samePlan(a[key], b[key]))
+}
+function convertStrideformSets(slot, target, c, { from, to }) {
+  const saved = slot.strideformSets
+  const { rows } = saved
+  if (!Array.isArray(rows) || !rows.length || rows.length > 200 ||
+    !rows.every(row => row && typeof row === 'object' && !Array.isArray(row) && !Object.hasOwn(row, 'done'))) return saved
+  if (saved.unit !== from || !samePlan(saved.base, planFields(slot))) {
+    // A stale snapshot in the destination unit can accidentally match again after rounding.
+    return saved.unit === to && samePlan(saved.base, planFields(target)) ? { ...saved, base: null } : saved
+  }
+  if (rows.some(row => Object.hasOwn(row, 'w') && !Number.isFinite(row.w))) return saved
+  return {
+    ...saved, unit: to, base: structuredClone(planFields(target)),
+    rows: rows.map(row => Object.hasOwn(row, 'w') ? { ...row, w: c(row.w) } : { ...row }),
+  }
+}
+
 /** A new state object with every weight expressed in `to`, and `unit` set to it. */
 export function convertStateUnit(S, to) {
   const from = S.unit || 'kg'
@@ -148,7 +180,14 @@ export function convertStateUnit(S, to) {
   const incOf = id => (exUnitPin(S, id) ? v => convertStep(v, from, to) : v => convertStep(v, from, to, 2))
   const units = { from, to }
   const convEntry = e => mapEntryWeights(e, convOf(e?.id), null, incOf(e?.id), units)
-  const convTarget = cfg => mapTargetWeights(cfg, convOf(cfg?.id), null, incOf(cfg?.id), units)
+  // Only a profile conversion changes the stored rows. A pinned exercise's temporary display
+  // and editing copies also use mapTargetWeights, so keep the supplement out of that path.
+  const convTarget = cfg => {
+    const c = convOf(cfg?.id)
+    const target = mapTargetWeights(cfg, c, null, incOf(cfg?.id), units)
+    if (cfg?.strideformSets?.v === 1) target.strideformSets = convertStrideformSets(cfg, target, c, units)
+    return target
+  }
   const bw = v => convertBodyWeight(v, from, to)
   // A session carries its body weight of the day and a cached total volume; History rows, the
   // detail header, the month calendar and the heatmap tooltips read those rather than summing
