@@ -259,3 +259,17 @@ a laptop and fails under `CI`). The workout it builds is tested in
 ## License
 
 AGPL-3.0-or-later, same as openGym.
+
+## Read-only owner bridge for a personal training assistant
+
+When an assistant runs on the same machine as a private openGym installation, its stdio
+configuration can use `node /absolute/path/to/mcp/src/owner-readonly.js` with `OPENGYM_DATA`
+set to the absolute data directory. Run `npm ci` in this directory first. This variant only
+advertises tools for viewing workouts and plans. No session token is needed. It will only read
+an enabled account marked both owner and admin. With more than one account, explicitly set
+`OPENGYM_UID` to the owner's ID. The process pins that ID and checks ownership on every call.
+
+Use this only with a trusted local process and a private data directory. The OS account running
+the bridge has file access to the database. The assistant's model provider can receive details
+of the plans and training logs it requests, including exercise notes. For other uses prefer the
+scoped token transport above.
