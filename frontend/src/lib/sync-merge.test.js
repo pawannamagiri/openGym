@@ -510,6 +510,25 @@ describe('two copies in different units', () => {
     expect(m.bodyweight[0].w).toBe(81)
   })
 
+  it('relabels exact phone sets from a concurrent routine and never reactivates a stale supplement', () => {
+    const slot = { id: 'hold', mode: 'time', sets: 2, sec: 30, weight: 15 }
+    const saved = { v: 1, unit: 'kg', base: { ...slot }, rows: [{ sec: 30, w: 15 }, { sec: 45, w: 20 }] }
+    const routine = { id: 'r', name: 'Holds', ex: [
+      { ...slot, strideformSets: saved },
+      { ...slot, strideformSets: { ...saved, unit: 'lb' } },
+      { ...slot, sec: 50, strideformSets: saved },
+    ] }
+    const edited = { ...kg, routines: [routine] }
+    const relabelled = base({ unit: 'lb', _ts: 200, unitSet: { at: 200, convert: false } })
+    for (const state of [mergeStates(edited, relabelled), mergeStates(relabelled, edited)]) {
+      const [valid, stale, changed] = state.routines[0].ex
+      expect(valid.strideformSets).toEqual({ ...saved, unit: 'lb' })
+      expect(stale.strideformSets.base).toBeNull()
+      expect(changed).toEqual(routine.ex[2])
+    }
+    expect(saved.unit).toBe('kg')
+  })
+
   it('with prefer (sign-in), the preferred side\'s unit stays', () => {
     const m = mergeStates(lb, kg, { prefer: 'a' })
     expect(m.unit).toBe('lb')

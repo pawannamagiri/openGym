@@ -163,6 +163,24 @@ function convertStrideformSets(slot, target, c, { from, to }) {
   }
 }
 
+/** Correct a mislabeled profile. Keep every number, including the exact phone targets.
+ * The unit on a valid supplement must follow the profile or the phone will ignore it. */
+export function relabelStateUnit(S, to) {
+  const from = S.unit === 'lb' ? 'lb' : 'kg'
+  const out = { ...S, unit: to }
+  if (from === to || !Array.isArray(S.routines)) return out
+  out.routines = S.routines.map(r => {
+    if (!Array.isArray(r?.ex) || !r.ex.some(slot => slot?.strideformSets?.v === 1)) return r
+    const ex = r.ex.map(slot => {
+      if (slot?.strideformSets?.v !== 1) return slot
+      const saved = convertStrideformSets(slot, slot, value => value, { from, to })
+      return saved === slot.strideformSets ? slot : { ...slot, strideformSets: saved }
+    })
+    return { ...r, ex }
+  })
+  return out
+}
+
 /** A new state object with every weight expressed in `to`, and `unit` set to it. */
 export function convertStateUnit(S, to) {
   const from = S.unit || 'kg'

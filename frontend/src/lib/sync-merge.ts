@@ -78,7 +78,7 @@
  */
 import { beatsWeight } from './exercises.ts'
 import { bestWeightForEntry } from './history.ts'
-import { convertStateUnit, convertBodyWeight } from './units.js'
+import { convertStateUnit, convertBodyWeight, relabelStateUnit } from './units.js'
 import { sanitizeAccent } from './accent.js'
 import { readDayNote as readNote } from './day-notes.js'
 import { mergeAdvent } from './advent.js'
@@ -490,7 +490,7 @@ const unitStamp = (S: SyncDoc | null | undefined): number => Number(S?.unitSet?.
 export function inUnitOf(follow: SyncDoc, lead: SyncDoc | null | undefined): SyncDoc {
   const to = unitOf(lead)
   if (!follow || unitOf(follow) === to) return follow
-  if (lead?.unitSet?.convert === false) return { ...follow, unit: to }
+  if (lead?.unitSet?.convert === false) return relabelStateUnit(follow, to)
   return convertStateUnit({ ...follow, unit: unitOf(follow) }, to)
 }
 

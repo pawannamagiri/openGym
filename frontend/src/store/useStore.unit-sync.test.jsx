@@ -30,6 +30,22 @@ beforeEach(() => { localStorage.clear(); api.mockReset() })
 afterEach(() => { localStorage.clear(); useStore.setState({ S: clone(DEF), user: null, ready: false }) })
 
 describe('converting the unit while another device logs in the old one', () => {
+  it('a label-only correction keeps the numbers and exact durations in a phone routine', () => {
+    const slot = { id: 'hold', mode: 'time', weight: 25, sec: 30, sets: 2, side: true }
+    const rows = [30, 40, 60, 75].map((sec, i) => ({ sec, side: i % 2 ? 'R' : 'L', w: i < 2 ? 25 : 35 }))
+    const stamp = { v: 1, unit: 'kg', base: { ...slot }, rows }
+    const initial = { ...clone(KG), routines: [{ id: 'r', name: 'Intervals', ex: [{ ...slot, strideformSets: stamp }] }] }
+    signedIn(initial, 1)
+    useStore.getState().setUnit('lb', { convert: false })
+    const S = useStore.getState().S
+    expect(S.routines[0].ex[0]).toEqual({ ...slot, strideformSets: { ...stamp, unit: 'lb' } })
+    expect(S.unitSet.convert).toBe(false)
+    expect(S.workouts).toEqual(initial.workouts)
+    expect(initial.routines[0].ex[0].strideformSets.unit).toBe('kg')
+    useStore.getState().setUnit('kg', { convert: false })
+    expect(useStore.getState().S.routines).toEqual(initial.routines)
+  })
+
   it('the converting device pushes at once, and a kg copy that landed first is converted before the merge', async () => {
     signedIn(clone(KG), 1)
     // the other device's weigh-in, in kg, reached the server first (rev 2)
