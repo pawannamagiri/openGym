@@ -1,5 +1,14 @@
 // Simplified Chinese UI strings. Keys are the English source strings (see lib/i18n.js).
 export default {
+  // TalktoFit
+  "View in 3D": "查看 3D 演示",
+  "3D exercises": "3D 动作",
+  "3D preview unavailable": "无法预览 3D 动作",
+  "Drag to rotate": "拖动以旋转",
+  "Common mistakes": "常见错误",
+  "Correct form": "正确姿势",
+  "Mistake": "错误姿势",
+  "Save 3D demos offline": "保存 3D 演示以供离线观看",
   // --- Community: someone else's routine or exercise says it is community-made (Discord 12-11) ---
   "Made by someone in the community, not by a coach. Train within your limits.": "由社区中的某位用户制作，而非教练。请在自己的能力范围内训练。",
   // --- Home: change today's plan in rotation mode (#1974) ---

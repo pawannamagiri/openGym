@@ -1758,6 +1758,25 @@ describe('active exercise swap control', () => {
   })
 })
 
+describe('3D form during a workout', () => {
+  it.each(['focus', 'compact', 'full'])('offers a mapped demo in %s without mounting a renderer', async workoutView => {
+    await mount([exercise('0025', [false])], 0, { active: { workoutView } })
+    expect(container.querySelector('.motion-quick')?.getAttribute('aria-label')).toContain('View in 3D')
+    expect(container.querySelector('.motion-stage')).toBeNull()
+    expect(mocks.S.active.entries[0].sets[0].done).toBe(false)
+  })
+
+  it('respects the animation preference', async () => {
+    await mount([exercise('0025', [false])], 0, { gifSize: 'off' })
+    expect(container.querySelector('.motion-quick')).toBeNull()
+  })
+
+  it('hides controls for unmatched exercises', async () => {
+    await mount([exercise('1323', [false])])
+    expect(container.querySelector('.motion-quick')).toBeNull()
+  })
+})
+
 describe('workout focus view', () => {
   it('shows only the first incomplete set with its prescription and tactile controls', async () => {
     await mount([exercise('plain-bench', [true, false, false], {

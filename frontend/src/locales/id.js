@@ -1,5 +1,14 @@
 // Indonesian UI strings. Keys are the English source strings (see lib/i18n.js).
 export default {
+  // TalktoFit
+  "View in 3D": "Lihat dalam 3D",
+  "3D exercises": "Latihan 3D",
+  "3D preview unavailable": "Pratinjau 3D tidak tersedia",
+  "Drag to rotate": "Seret untuk memutar",
+  "Common mistakes": "Kesalahan umum",
+  "Correct form": "Teknik yang benar",
+  "Mistake": "Kesalahan",
+  "Save 3D demos offline": "Simpan demo 3D untuk penggunaan offline",
   // --- Community: someone else's routine or exercise says it is community-made (Discord 12-11) ---
   "Made by someone in the community, not by a coach. Train within your limits.": "Dibuat oleh seseorang dari komunitas, bukan pelatih. Berlatihlah sesuai batas kemampuanmu.",
   // --- Home: change today's plan in rotation mode (#1974) ---

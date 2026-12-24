@@ -4,6 +4,15 @@
 import pt from './pt.js'
 
 export const PT_BR_OVERRIDES = {
+  // TalktoFit
+  "View in 3D": "Ver em 3D",
+  "3D exercises": "Exercícios em 3D",
+  "3D preview unavailable": "Prévia em 3D indisponível",
+  "Drag to rotate": "Arraste para girar",
+  "Common mistakes": "Erros comuns",
+  "Correct form": "Execução correta",
+  "Mistake": "Erro",
+  "Save 3D demos offline": "Salvar demonstrações em 3D para ver offline",
   // --- Community: someone else's routine or exercise says it is community-made (Discord 12-11) ---
   "Made by someone in the community, not by a coach. Train within your limits.": "Feito por alguém da comunidade, não por um treinador. Treine dentro dos seus limites.",
   // --- Home: change today's plan in rotation mode (#1974) ---

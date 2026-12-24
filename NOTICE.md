@@ -46,6 +46,16 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## 3D exercise demos
+
+The [optional 3D viewer](docs/TALKTOFIT.md) uses the TypeScript player and separately
+hosted data from [TalktoFit v2.0.0](https://github.com/cihataykas/talktofit-3d-exercises/tree/f28f0b3bc43bdb826dd366a48aceba1b00261d20)
+by Mustafa Cihat Aykaş. TalktoFit includes equipment from [gym3d](https://github.com/devteamdrew/gym3d)
+by devteamdrew, as described in its [provenance notes](https://github.com/cihataykas/talktofit-3d-exercises/blob/f28f0b3bc43bdb826dd366a48aceba1b00261d20/PROVENANCE.md).
+The web renderer uses [Three.js](https://github.com/mrdoob/three.js).
+The [MIT licence texts](frontend/public/licenses/talktofit.txt) for these three projects
+ship with the web app and are linked from the player.
+
 ## Exercise media (stills and animations)
 
 The exercise stills and animations in `catalogue/media/` (and inside the published container

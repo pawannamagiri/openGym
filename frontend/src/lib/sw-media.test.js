@@ -78,6 +78,31 @@ describe('sw.js exercise media', () => {
     expect(await again.text()).toBe('GIF89a' + ORIGIN + '/gif/0001.gif')
   })
 
+  it('keeps a viewed 3D demo across builds, including all data under a base path', async () => {
+    const w = worker()
+    const files = ['catalog.json', 'clips/squat-male.bin', 'rigs/body.json', 'rigs/body.bin',
+      'skins/male.jpg', 'equipment/rack.json', 'equipment/rack.bin']
+    const paths = files.map(file => '/gym/talktofit/v2/' + file)
+    w.net.answer = url => new Response(url, { headers: { 'content-type': url.endsWith('.json') ? 'application/json' : 'application/octet-stream' } })
+    for (const path of paths) await w.get(path)
+    expect(w.media().urls()).toEqual(paths.map(path => ORIGIN + path))
+    await w.activate()
+    const offline = worker(w.all)
+    offline.net.up = false
+    for (const path of paths) expect(await (await offline.get(path)).text()).toBe(ORIGIN + path)
+    expect(offline.fetched).toEqual([])
+  })
+
+  it('never keeps a proxy fallback or missing clip under a 3D URL', async () => {
+    const w = worker()
+    w.net.answer = url => url.endsWith('.json')
+      ? new Response('<html>', { headers: { 'content-type': 'text/html' } })
+      : new Response('', { status: 404 })
+    await w.get('/talktofit/v2/catalog.json')
+    await w.get('/talktofit/v2/clips/squat-female.bin')
+    expect(w.media().urls()).toEqual([])
+  })
+
   it('survives an update: activate sweeps old builds, never the media, and adopts what an old build had cached', async () => {
     const w = worker()
     await w.get('/img/0002.jpg')

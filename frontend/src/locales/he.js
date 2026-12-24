@@ -1,5 +1,14 @@
 // Hebrew UI strings. Keys are the English source strings (see lib/i18n.js).
 export default {
+  // TalktoFit
+  "View in 3D": "הצגה בתלת־ממד",
+  "3D exercises": "תרגילים בתלת־ממד",
+  "3D preview unavailable": "תצוגה מקדימה בתלת־ממד אינה זמינה",
+  "Drag to rotate": "גררו כדי לסובב",
+  "Common mistakes": "טעויות נפוצות",
+  "Correct form": "ביצוע נכון",
+  "Mistake": "טעות",
+  "Save 3D demos offline": "שמירת הדגמות בתלת־ממד לצפייה ללא חיבור",
   // --- Community: someone else's routine or exercise says it is community-made (Discord 12-11) ---
   "Made by someone in the community, not by a coach. Train within your limits.": "נוצר על ידי מישהו מהקהילה, לא על ידי מאמן. התאמנו בגבולות היכולת שלכם.",
   // --- Home: change today's plan in rotation mode (#1974) ---

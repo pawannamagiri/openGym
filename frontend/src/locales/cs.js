@@ -1,5 +1,14 @@
 // Czech UI strings. Keys are the English source strings (see lib/i18n.js).
 export default {
+  // TalktoFit
+  "View in 3D": "Zobrazit ve 3D",
+  "3D exercises": "Cviky ve 3D",
+  "3D preview unavailable": "3D náhled není k dispozici",
+  "Drag to rotate": "Tažením otočíte",
+  "Common mistakes": "Časté chyby",
+  "Correct form": "Správná technika",
+  "Mistake": "Chyba",
+  "Save 3D demos offline": "Uložit 3D ukázky offline",
   // --- Community: someone else's routine or exercise says it is community-made (Discord 12-11) ---
   "Made by someone in the community, not by a coach. Train within your limits.": "Vytvořil to někdo z komunity, ne trenér. Cvič v rámci svých možností.",
   // --- Home: change today's plan in rotation mode (#1974) ---

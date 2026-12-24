@@ -1,3 +1,17 @@
+# openGym with interactive 3D exercises
+
+This non-commercial fork of [openGym](https://github.com/DuarteSantos8/openGym) adds
+[TalktoFit v2](https://github.com/cihataykas/talktofit-3d-exercises) to the web workout,
+exercise details and library. The 680 demonstrations support rotation, speed control,
+muscle isolation and good form versus common mistakes. Original IDs and workout history stay intact.
+
+**[Install the 3D data and build this fork](docs/TALKTOFIT.md)** before using the viewer.
+The upstream images and App Store downloads below contain the original app. This fork also
+includes an optional [read-only local MCP bridge](mcp/README.md#read-only-owner-bridge-for-a-personal-training-assistant)
+for a personal training assistant. See [the notices](NOTICE.md) for the separate media terms.
+
+---
+
 <div align="center">
 
 <p>

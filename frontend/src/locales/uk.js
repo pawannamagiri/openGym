@@ -1,5 +1,14 @@
 // Ukrainian UI strings. Keys are the English source strings (see lib/i18n.js).
 export default {
+  // TalktoFit
+  "View in 3D": "Переглянути в 3D",
+  "3D exercises": "Вправи в 3D",
+  "3D preview unavailable": "Попередній перегляд у 3D недоступний",
+  "Drag to rotate": "Потягніть, щоб повернути",
+  "Common mistakes": "Поширені помилки",
+  "Correct form": "Правильна техніка",
+  "Mistake": "Помилка",
+  "Save 3D demos offline": "Зберегти 3D-демонстрації для перегляду офлайн",
   // --- Community: someone else's routine or exercise says it is community-made (Discord 12-11) ---
   "Made by someone in the community, not by a coach. Train within your limits.": "Це зробив хтось зі спільноти, а не тренер. Тренуйся в межах своїх можливостей.",
   // --- Home: change today's plan in rotation mode (#1974) ---

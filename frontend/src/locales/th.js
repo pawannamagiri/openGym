@@ -1,5 +1,14 @@
 // Thai UI strings. Keys are the English source strings (see lib/i18n.js).
 export default {
+  // TalktoFit
+  "View in 3D": "ดูแบบ 3 มิติ",
+  "3D exercises": "ท่าออกกำลังกายแบบ 3 มิติ",
+  "3D preview unavailable": "ไม่สามารถดูตัวอย่างแบบ 3 มิติได้",
+  "Drag to rotate": "ลากเพื่อหมุน",
+  "Common mistakes": "ข้อผิดพลาดที่พบบ่อย",
+  "Correct form": "ท่าที่ถูกต้อง",
+  "Mistake": "ท่าที่ผิด",
+  "Save 3D demos offline": "บันทึกตัวอย่าง 3 มิติไว้ดูแบบออฟไลน์",
   // --- Community: someone else's routine or exercise says it is community-made (Discord 12-11) ---
   "Made by someone in the community, not by a coach. Train within your limits.": "สร้างโดยคนในคอมมูนิตี้ ไม่ใช่โค้ช ฝึกให้อยู่ในขีดจำกัดของตัวเอง",
   // --- Home: change today's plan in rotation mode (#1974) ---

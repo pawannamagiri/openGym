@@ -220,6 +220,18 @@ server {
         add_header Content-Security-Policy "${CONTENT_SECURITY_POLICY}" always;
     }
 
+    # Only files from the pinned, read-only TalktoFit dataset. Keep misses away
+    # from the SPA redirect so clients can fall back to the original media.
+    location ^~ ${BASE_PATH}/talktofit/v2/ {
+        rewrite ^\Q${BASE_PATH}\E/(.*)$ /$1 break;
+        try_files $uri =404;
+        add_header Cache-Control "public, max-age=2592000, immutable";
+        add_header X-Frame-Options "DENY" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "same-origin" always;
+        add_header Content-Security-Policy "${CONTENT_SECURITY_POLICY}" always;
+    }
+
     # The exercise stills and animations, licensed from Gym visual for openGym only (NOTICE.md).
     # Cross-Origin-Resource-Policy keeps another site from showing them in its own pages: the
     # browser refuses a cross-origin <img> or <video> of them. The app loads them same-origin

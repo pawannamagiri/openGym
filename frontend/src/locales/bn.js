@@ -1,5 +1,14 @@
 // Bengali UI strings. Keys are the English source strings (see lib/i18n.js).
 export default {
+  // TalktoFit
+  "View in 3D": "থ্রিডিতে দেখুন",
+  "3D exercises": "থ্রিডি ব্যায়াম",
+  "3D preview unavailable": "থ্রিডি প্রিভিউ পাওয়া যাচ্ছে না",
+  "Drag to rotate": "ঘোরাতে টানুন",
+  "Common mistakes": "সাধারণ ভুল",
+  "Correct form": "সঠিক ভঙ্গি",
+  "Mistake": "ভুল",
+  "Save 3D demos offline": "অফলাইনে দেখার জন্য থ্রিডি ডেমো সংরক্ষণ করুন",
   // --- Community: someone else's routine or exercise says it is community-made (Discord 12-11) ---
   "Made by someone in the community, not by a coach. Train within your limits.": "কমিউনিটির কেউ এটা বানিয়েছেন, কোনো কোচ নন। নিজের সীমার মধ্যে থেকে ট্রেন করুন।",
   // --- Home: change today's plan in rotation mode (#1974) ---

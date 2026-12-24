@@ -1,4 +1,13 @@
 export default {
+  // TalktoFit
+  "View in 3D": "以 3D 檢視",
+  "3D exercises": "3D 動作",
+  "3D preview unavailable": "無法顯示 3D 預覽",
+  "Drag to rotate": "拖曳以旋轉",
+  "Common mistakes": "常見錯誤",
+  "Correct form": "正確姿勢",
+  "Mistake": "錯誤姿勢",
+  "Save 3D demos offline": "儲存 3D 示範供離線觀看",
   // --- Community: someone else's routine or exercise says it is community-made (Discord 12-11) ---
   "Made by someone in the community, not by a coach. Train within your limits.": "由社群中的某位使用者製作，而非教練。請在自己的能力範圍內訓練。",
   // --- Home: change today's plan in rotation mode (#1974) ---

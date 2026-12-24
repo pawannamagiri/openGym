@@ -1,5 +1,14 @@
 // French UI strings. Keys are the English source strings (see lib/i18n.js).
 export default {
+  // TalktoFit
+  "View in 3D": "Voir en 3D",
+  "3D exercises": "Exercices en 3D",
+  "3D preview unavailable": "Aperçu 3D indisponible",
+  "Drag to rotate": "Faites glisser pour pivoter",
+  "Common mistakes": "Erreurs fréquentes",
+  "Correct form": "Bonne exécution",
+  "Mistake": "Erreur",
+  "Save 3D demos offline": "Enregistrer les démos 3D hors ligne",
   // --- Community: someone else's routine or exercise says it is community-made (Discord 12-11) ---
   "Made by someone in the community, not by a coach. Train within your limits.": "Fait par quelqu’un de la communauté, pas par un coach. Entraîne-toi dans tes limites.",
   // --- Home: change today's plan in rotation mode (#1974) ---

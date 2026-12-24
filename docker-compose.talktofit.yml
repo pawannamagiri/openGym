@@ -1,0 +1,11 @@
+# Apply alongside docker-compose.yml to build and serve the optional player from this fork.
+services:
+  web:
+    image: opengym-web-3d:local
+    volumes:
+      - type: bind
+        source: ${TALKTOFIT_DATA:?Set TALKTOFIT_DATA to the prepared v2 data directory}
+        target: /usr/share/nginx/html/talktofit/v2
+        read_only: true
+        bind:
+          create_host_path: false

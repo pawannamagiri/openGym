@@ -1,5 +1,14 @@
 // Korean UI strings. Keys are the English source strings (see lib/i18n.js).
 export default {
+  // TalktoFit
+  "View in 3D": "3D로 보기",
+  "3D exercises": "3D 운동",
+  "3D preview unavailable": "3D 미리 보기를 사용할 수 없습니다",
+  "Drag to rotate": "드래그하여 회전",
+  "Common mistakes": "흔한 실수",
+  "Correct form": "올바른 자세",
+  "Mistake": "잘못된 자세",
+  "Save 3D demos offline": "3D 시범을 오프라인으로 저장",
   // --- Community: someone else's routine or exercise says it is community-made (Discord 12-11) ---
   "Made by someone in the community, not by a coach. Train within your limits.": "코치가 아닌 커뮤니티의 누군가가 만들었어요. 무리하지 말고 자신의 한계 안에서 운동하세요.",
   // --- Home: change today's plan in rotation mode (#1974) ---

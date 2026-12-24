@@ -1,5 +1,14 @@
 // Persian UI strings. Keys are the English source strings.
 export default {
+  // TalktoFit
+  "View in 3D": "نمایش سه‌بعدی",
+  "3D exercises": "تمرین‌های سه‌بعدی",
+  "3D preview unavailable": "پیش‌نمایش سه‌بعدی در دسترس نیست",
+  "Drag to rotate": "برای چرخاندن بکشید",
+  "Common mistakes": "اشتباه‌های رایج",
+  "Correct form": "اجرای درست",
+  "Mistake": "اشتباه",
+  "Save 3D demos offline": "ذخیرهٔ نمایش‌های سه‌بعدی برای استفادهٔ آفلاین",
   // --- Community: someone else's routine or exercise says it is community-made (Discord 12-11) ---
   "Made by someone in the community, not by a coach. Train within your limits.": "این را کسی از جامعه ساخته، نه یک مربی. در حد توانت تمرین کن.",
   // --- Home: change today's plan in rotation mode (#1974) ---

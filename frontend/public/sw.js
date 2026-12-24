@@ -33,7 +33,10 @@ const MEDIA_GUESS_BYTES = 64 * 1024
 // Trimming lists the whole cache, so it runs after every MEDIA_TRIM_EVERY new entries rather
 // than after each one, and once when a new worker activates.
 const MEDIA_TRIM_EVERY = 20
-const isMediaPath = p => p.includes('/exercise-media/') || p.includes('/img/') || p.includes('/gif/')
+// Pinned motion files share the bounded media cache, including the catalogue,
+// both figures, and the equipment. Never include API responses here.
+const isMotionPath = p => p.includes('/talktofit/v2/')
+const isMediaPath = p => isMotionPath(p) || p.includes('/exercise-media/') || p.includes('/img/') || p.includes('/gif/')
 
 // The code the app loads only when it needs it (the photo and video ingest, the QR reader...),
 // listed by the build (vite.config.js, scripts/sw-stamp.mjs). Without it the first photo added
@@ -191,7 +194,10 @@ function media(e) {
       if (whole && realMedia(res)) {
         touched.add(e.request.url)
         const copy = res.clone()
-        e.waitUntil(c.put(e.request.url, copy).then(() => { if (++mediaPuts >= MEDIA_TRIM_EVERY) { mediaPuts = 0; return trimMedia() } }).catch(() => {}))
+        const saved = c.put(e.request.url, copy).then(() => { if (++mediaPuts >= MEDIA_TRIM_EVERY) { mediaPuts = 0; return trimMedia() } }).catch(() => {})
+        e.waitUntil(saved)
+        // Download plan checks for the cached copy after reading each asset.
+        if (isMotionPath(new URL(e.request.url).pathname)) return saved.then(() => res)
         if (range) return slice(res, range)
       }
       return res

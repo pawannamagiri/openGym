@@ -1,5 +1,14 @@
 // Arabic UI strings. Keys are the English source strings (see lib/i18n.js).
 export default {
+  // TalktoFit
+  "View in 3D": "عرض ثلاثي الأبعاد",
+  "3D exercises": "تمارين ثلاثية الأبعاد",
+  "3D preview unavailable": "المعاينة ثلاثية الأبعاد غير متاحة",
+  "Drag to rotate": "اسحب للتدوير",
+  "Common mistakes": "الأخطاء الشائعة",
+  "Correct form": "الأداء الصحيح",
+  "Mistake": "خطأ",
+  "Save 3D demos offline": "حفظ العروض ثلاثية الأبعاد للاستخدام دون اتصال",
   // --- Community: someone else's routine or exercise says it is community-made (Discord 12-11) ---
   "Made by someone in the community, not by a coach. Train within your limits.": "صنعه شخص من المجتمع، وليس مدربًا. تمرّن في حدود قدرتك.",
   // --- Home: change today's plan in rotation mode (#1974) ---

@@ -1,6 +1,15 @@
 // Danish UI strings. Keys are the English source strings (see lib/i18n.js).
 // Started by @jonasdkgit (#1039); the strings the app learnt since were filled in by the maintainer.
 export default {
+  // TalktoFit
+  "View in 3D": "Vis i 3D",
+  "3D exercises": "Øvelser i 3D",
+  "3D preview unavailable": "3D-visning er ikke tilgængelig",
+  "Drag to rotate": "Træk for at dreje",
+  "Common mistakes": "Typiske fejl",
+  "Correct form": "Korrekt teknik",
+  "Mistake": "Fejl",
+  "Save 3D demos offline": "Gem 3D-visninger offline",
   // --- Community: someone else's routine or exercise says it is community-made (Discord 12-11) ---
   "Made by someone in the community, not by a coach. Train within your limits.": "Lavet af en fra fællesskabet, ikke af en træner. Træn inden for dine grænser.",
   // --- Home: change today's plan in rotation mode (#1974) ---

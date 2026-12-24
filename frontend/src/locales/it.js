@@ -2,6 +2,15 @@
 export const metadata = { description: 'Diario personale di allenamento e peso corporeo' }
 
 export default {
+  // TalktoFit
+  "View in 3D": "Vedi in 3D",
+  "3D exercises": "Esercizi in 3D",
+  "3D preview unavailable": "Anteprima 3D non disponibile",
+  "Drag to rotate": "Trascina per ruotare",
+  "Common mistakes": "Errori comuni",
+  "Correct form": "Esecuzione corretta",
+  "Mistake": "Errore",
+  "Save 3D demos offline": "Salva le demo 3D offline",
   // --- Community: someone else's routine or exercise says it is community-made (Discord 12-11) ---
   "Made by someone in the community, not by a coach. Train within your limits.": "Creato da qualcuno della community, non da un coach. Allenati entro i tuoi limiti.",
   // --- Home: change today's plan in rotation mode (#1974) ---

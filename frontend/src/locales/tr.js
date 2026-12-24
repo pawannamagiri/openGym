@@ -1,5 +1,14 @@
 // Turkish UI strings. Keys are the English source strings (see lib/i18n.js).
 export default {
+  // TalktoFit
+  "View in 3D": "3B görüntüle",
+  "3D exercises": "3B egzersizler",
+  "3D preview unavailable": "3B önizleme kullanılamıyor",
+  "Drag to rotate": "Döndürmek için sürükle",
+  "Common mistakes": "Yaygın hatalar",
+  "Correct form": "Doğru form",
+  "Mistake": "Hata",
+  "Save 3D demos offline": "3B örnekleri çevrimdışı kullanım için kaydet",
   // --- Community: someone else's routine or exercise says it is community-made (Discord 12-11) ---
   "Made by someone in the community, not by a coach. Train within your limits.": "Bir koç değil, topluluktan biri hazırladı. Sınırlarını zorlamadan antrenman yap.",
   // --- Home: change today's plan in rotation mode (#1974) ---

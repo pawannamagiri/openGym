@@ -1,5 +1,14 @@
 // Swedish UI strings. Keys are the English source strings (see lib/i18n.js).
 export default {
+  // TalktoFit
+  "View in 3D": "Visa i 3D",
+  "3D exercises": "Övningar i 3D",
+  "3D preview unavailable": "3D-förhandsvisningen är inte tillgänglig",
+  "Drag to rotate": "Dra för att rotera",
+  "Common mistakes": "Vanliga misstag",
+  "Correct form": "Rätt teknik",
+  "Mistake": "Misstag",
+  "Save 3D demos offline": "Spara 3D-visningar offline",
   // --- Community: someone else's routine or exercise says it is community-made (Discord 12-11) ---
   "Made by someone in the community, not by a coach. Train within your limits.": "Gjort av någon i communityn, inte av en tränare. Träna inom dina gränser.",
   // --- Home: change today's plan in rotation mode (#1974) ---

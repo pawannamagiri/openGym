@@ -1,5 +1,14 @@
 // Hungarian UI strings. Keys are the English source strings (see lib/i18n.js).
 export default {
+  // TalktoFit
+  "View in 3D": "Megtekintés 3D-ben",
+  "3D exercises": "3D-s gyakorlatok",
+  "3D preview unavailable": "A 3D-s előnézet nem érhető el",
+  "Drag to rotate": "Húzd a forgatáshoz",
+  "Common mistakes": "Gyakori hibák",
+  "Correct form": "Helyes kivitelezés",
+  "Mistake": "Hiba",
+  "Save 3D demos offline": "3D-s bemutatók mentése offline használatra",
   // --- Community: someone else's routine or exercise says it is community-made (Discord 12-11) ---
   "Made by someone in the community, not by a coach. Train within your limits.": "A közösség egyik tagja készítette, nem edző. Edz a saját határaidon belül.",
   // --- Home: change today's plan in rotation mode (#1974) ---

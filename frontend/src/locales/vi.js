@@ -1,5 +1,14 @@
 // Vietnamese UI strings. Generated for openGym.
 export default {
+  // TalktoFit
+  "View in 3D": "Xem ở chế độ 3D",
+  "3D exercises": "Bài tập 3D",
+  "3D preview unavailable": "Không thể xem trước ở chế độ 3D",
+  "Drag to rotate": "Kéo để xoay",
+  "Common mistakes": "Lỗi thường gặp",
+  "Correct form": "Đúng kỹ thuật",
+  "Mistake": "Lỗi",
+  "Save 3D demos offline": "Lưu minh họa 3D để xem ngoại tuyến",
   // --- Community: someone else's routine or exercise says it is community-made (Discord 12-11) ---
   "Made by someone in the community, not by a coach. Train within your limits.": "Do một người trong cộng đồng tạo, không phải huấn luyện viên. Hãy tập trong giới hạn của bạn.",
   // --- Home: change today's plan in rotation mode (#1974) ---
