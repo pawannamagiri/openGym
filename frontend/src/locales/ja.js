@@ -1,6 +1,8 @@
 // Japanese UI strings. Keys are the English source strings (see lib/i18n.js).
 export default {
   // TalktoFit
+  "Create custom exercise": "カスタム種目を作成",
+  "Recreate custom exercise": "カスタム種目を再作成",
   "View in 3D": "3Dで見る",
   "3D exercises": "3Dエクササイズ",
   "3D preview unavailable": "3Dプレビューを表示できません",

@@ -3,6 +3,8 @@ export const metadata = { description: 'Diario personale di allenamento e peso c
 
 export default {
   // TalktoFit
+  "Create custom exercise": "Crea esercizio personalizzato",
+  "Recreate custom exercise": "Ricrea esercizio personalizzato",
   "View in 3D": "Vedi in 3D",
   "3D exercises": "Esercizi in 3D",
   "3D preview unavailable": "Anteprima 3D non disponibile",

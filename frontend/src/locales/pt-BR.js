@@ -5,6 +5,8 @@ import pt from './pt.js'
 
 export const PT_BR_OVERRIDES = {
   // TalktoFit
+  "Create custom exercise": "Criar exercício personalizado",
+  "Recreate custom exercise": "Recriar exercício personalizado",
   "View in 3D": "Ver em 3D",
   "3D exercises": "Exercícios em 3D",
   "3D preview unavailable": "Prévia em 3D indisponível",

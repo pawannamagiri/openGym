@@ -1,6 +1,8 @@
 // Thai UI strings. Keys are the English source strings (see lib/i18n.js).
 export default {
   // TalktoFit
+  "Create custom exercise": "สร้างท่าออกกำลังกายของฉัน",
+  "Recreate custom exercise": "สร้างท่าออกกำลังกายของฉันอีกครั้ง",
   "View in 3D": "ดูแบบ 3 มิติ",
   "3D exercises": "ท่าออกกำลังกายแบบ 3 มิติ",
   "3D preview unavailable": "ไม่สามารถดูตัวอย่างแบบ 3 มิติได้",

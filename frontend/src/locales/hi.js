@@ -1,6 +1,8 @@
 // Hindi UI strings. Keys are the English source strings (see lib/i18n.js).
 export default {
   // TalktoFit
+  "Create custom exercise": "अपना व्यायाम बनाएँ",
+  "Recreate custom exercise": "अपना व्यायाम फिर से बनाएँ",
   "View in 3D": "3D में देखें",
   "3D exercises": "3D व्यायाम",
   "3D preview unavailable": "3D पूर्वावलोकन उपलब्ध नहीं है",

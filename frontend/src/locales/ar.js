@@ -1,6 +1,8 @@
 // Arabic UI strings. Keys are the English source strings (see lib/i18n.js).
 export default {
   // TalktoFit
+  "Create custom exercise": "إنشاء تمرين مخصص",
+  "Recreate custom exercise": "إعادة إنشاء التمرين المخصص",
   "View in 3D": "عرض ثلاثي الأبعاد",
   "3D exercises": "تمارين ثلاثية الأبعاد",
   "3D preview unavailable": "المعاينة ثلاثية الأبعاد غير متاحة",

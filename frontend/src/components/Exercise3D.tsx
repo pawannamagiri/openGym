@@ -5,12 +5,15 @@ import { t, exerciseNameFor, exerciseNameClass } from '../lib/i18n.js'
 import { nameIn } from '../lib/a11y-name.js'
 import { CATALOGUE, figureOf } from '../lib/exercises.ts'
 import { reducedMotion } from '../lib/seasonal.js'
+import { guestAllowed } from '../lib/guest.js'
 import { useUI } from '../store/useUI.js'
 import { useStore } from '../store/useStore.js'
-import { findMotions, loadPlayer, motionCatalog, motionOf, planMotions, savePlan, MOTION_ROOT, WEB_MOTIONS } from '../lib/talktofit.ts'
-import type { Figure, Motion } from '../lib/talktofit.ts'
+import {
+  customDemo, findMotions, loadPlayer, motionCatalog, motionOf, planMotions,
+  savedDemos, savePlan, MOTION_ROOT, WEB_MOTIONS,
+} from '../lib/talktofit.ts'
+import type { Figure, Motion, MotionProfile } from '../lib/talktofit.ts'
 import type { Exercise } from '../types/library.ts'
-import type { State } from '../types/model.ts'
 import type { ExercisePlayer } from '../../vendor/talktofit'
 import Icon from './Icon.jsx'
 import Media from './Media.jsx'
@@ -94,15 +97,15 @@ function FigureChoice({ value, change }: { value: Figure; change: (f: Figure) =>
 function Browser({ catalog, add, figure, change }: {
   catalog: Motion[]; add?: Add; figure: Figure; change: (f: Figure) => void
 }) {
-  const routines = useStore((s: { S: State }) => s.S.routines)
-  const active = useStore((s: { S: State }) => s.S.active)
-  const plan = planMotions({ routines, active })
+  const profile = useStore((s: { S: MotionProfile }) => s.S)
+  const saved = savedDemos(profile)
+  const plan = planMotions(profile, saved)
   const [planOnly, setPlanOnly] = useState(false)
   const [query, setQuery] = useState('')
   const [limit, setLimit] = useState(40)
-  const matches = findMotions(planOnly ? catalog.filter(row => plan.has(row.id)) : catalog, query, muscleName)
+  const matches = findMotions(planOnly ? catalog.filter(row => plan.has(row.id)) : catalog, query, muscleName, saved)
   const show = (row: Motion) => {
-    const ex = CATALOGUE.find(e => motionOf(e) === row.id)
+    const ex = CATALOGUE.find(e => motionOf(e) === row.id && !profile.exMerged?.[e.id]?.into)
     useUI.getState().openSheet((close: Close) => <PlayerSheet close={close} row={row} figure={figure} ex={ex} add={add} />)
   }
   const search = (q: string) => { setQuery(q); setLimit(40) }
@@ -121,7 +124,7 @@ function Browser({ catalog, add, figure, change }: {
     <p className="motion-caption" aria-live="polite">TalktoFit · {matches.length} / {catalog.length}</p>
     <div className="motion-list">
       {matches.slice(0, limit).map(row => <button key={row.id} type="button" onClick={() => show(row)} aria-haspopup="dialog">
-        <span><bdi lang="en">{row.name}</bdi>
+        <span><DemoTitle row={row} name={saved.get(row.id)?.n} />
           <small>{row.muscles.map(m => muscleName(m.name)).join(' · ')}</small>
         </span>
         <Icon name="chevronRight" />
@@ -159,20 +162,79 @@ function PlanDownload({ ids, figure }: { ids: Set<string>; figure: Figure }) {
   </button>
 }
 
+function DemoTitle({ row, name }: { row: Motion; name?: string }) {
+  return name && name !== row.name
+    ? <><bdi>{name}</bdi><small lang="en" className="motion-caption"><bdi>{row.name}</bdi></small></>
+    : <bdi lang="en">{row.name}</bdi>
+}
+
+type Session = {
+  user?: { id?: string } | null
+  config?: { allow_guest?: boolean } | null
+  isGuest: () => boolean
+  tourSandbox?: boolean
+}
+
+// Normal openGym profiles and local guests can edit their own library. Never
+// carry a pending create over to a different profile or into the practice tour.
+function editor(s: Session) {
+  if (s.tourSandbox) return null
+  return s.user?.id || (guestAllowed(s.config) && s.isGuest() ? '' : null)
+}
+
+function PlanAction({ row, ex, add, close, profile }: {
+  row: Motion; ex?: Exercise; add: Add; close: Close; profile: MotionProfile
+}) {
+  const owner = useStore(editor)
+  const [openedBy] = useState(owner)
+  if (owner === null || owner !== openedBy || (ex && profile.exMerged?.[ex.id]?.into)) return null
+  const draft = ex ? undefined : customDemo(profile, row)
+  const deleted = draft && profile.deleted?.customEx?.[draft.id]
+  const choose = () => {
+    const store = useStore.getState()
+    if (editor(store) !== owner || store.S !== profile) return
+    if (draft) {
+      // update owns conflict stamps, add-backs after deletion and registration
+      // in the exercise index. Never replace a linked exercise with defaults.
+      store.update((s: MotionProfile) => {
+        if (!s.customEx?.some(e => e.id === draft.id)) (s.customEx ??= []).push(draft)
+      })
+    }
+    const live = useStore.getState()
+    if (editor(live) !== owner) return
+    const chosen = draft ? savedDemos(live.S).get(row.id) : ex
+    if (!chosen) { useUI.getState().toast(t('Something went wrong.')); return }
+    if (draft) useUI.getState().toast(t('“{0}” created', chosen.n))
+    close()
+    add(chosen)
+  }
+
+  if (ex) return <button type="button" className="btn motion-open" onClick={choose} aria-haspopup="dialog">
+    {t('Add to my plan')} · <span className={exerciseNameClass(ex)}>{exerciseNameFor(ex)}</span>
+  </button>
+  if (!draft) return null
+  return <div className="motion-create">
+    <button type="button" className="btn motion-open" onClick={choose} aria-haspopup="dialog">
+      <Icon name="plus" />{Number(deleted) > 0 ? t('Recreate custom exercise') : t('Create custom exercise')}
+    </button>
+    <small className="motion-caption"><bdi>{draft.n}</bdi> · {t('Add to my plan')}</small>
+  </div>
+}
+
 function PlayerSheet({ row, close, figure, ex, add }: Viewer & { close: Close }) {
   const [failed, setFailed] = useState(false)
   const [sex, setSex] = useState(figure)
+  const profile = useStore((s: { S: MotionProfile }) => s.S)
+  const custom = savedDemos(profile).get(row.id)
   return <>
-    <Heading close={close}><bdi lang="en">{row.name}</bdi></Heading>
-    {failed ? <Unavailable ex={ex} retry={() => setFailed(false)} />
+    <Heading close={close}><DemoTitle row={row} name={custom?.n} /></Heading>
+    {failed ? <Unavailable ex={custom || ex} retry={() => setFailed(false)} />
       : <Player row={row} figure={sex} onFailure={setFailed} />}
     <div className="motion-footer">
       <FigureChoice value={sex} change={f => { setSex(f); setFailed(false) }} />
       <a className="motion-caption" href="./licenses/talktofit.txt" target="_blank" rel="noopener">TalktoFit · MIT</a>
     </div>
-    {add && ex && <button type="button" className="btn motion-open" onClick={() => { close(); add(ex) }}>
-      {t('Add to my plan')} · <span className={exerciseNameClass(ex)}>{exerciseNameFor(ex)}</span>
-    </button>}
+    {add && <PlanAction row={row} ex={custom || ex} close={close} profile={profile} add={add} />}
   </>
 }
 

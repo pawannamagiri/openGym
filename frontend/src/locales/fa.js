@@ -1,6 +1,8 @@
 // Persian UI strings. Keys are the English source strings.
 export default {
   // TalktoFit
+  "Create custom exercise": "ساخت تمرین سفارشی",
+  "Recreate custom exercise": "ساخت مجدد تمرین سفارشی",
   "View in 3D": "نمایش سه‌بعدی",
   "3D exercises": "تمرین‌های سه‌بعدی",
   "3D preview unavailable": "پیش‌نمایش سه‌بعدی در دسترس نیست",

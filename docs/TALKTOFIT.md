@@ -1,6 +1,7 @@
 # 3D exercise demos on the web
 
-Open **Library → 3D** to search all 680 TalktoFit movements by English name or muscle.
+Open **Library → 3D** to search all 680 TalktoFit movements by English name, muscle or
+your own saved exercise name.
 Select an exercise, drag the model to rotate, or focus the model and use the left and right arrow keys.
 Pause, scrub through a repetition, or tap **0.5×** for half speed.
 Pick a muscle on the model or use the buttons below it.
@@ -15,6 +16,20 @@ Exercises with a matching demo carry a **3D** badge in the library. They also ha
 button on the exercise sheet and a **3D** shortcut during a workout when animations are on.
 The viewer needs WebGL 2. If the data or renderer is unavailable, a linked exercise can still show
 its original openGym media. The 3D gallery offers a retry if the catalogue cannot be reached.
+
+## Adding a demo to a plan
+
+- **Add to my plan** opens the routine picker for an existing openGym exercise. The button
+  shows the exercise name so you can check the match.
+- For one of the 251 movements without a matching catalogue exercise, choose
+  **Create custom exercise**. This saves an editable exercise in your library and opens
+  the routine picker. Closing the picker leaves the new exercise available for later.
+- If you have already saved that movement on your iPhone, sync the same profile to use it
+  here. The gallery shows your edited name together with the original demo title. You can
+  search for either. Adding it to another routine reuses the saved exercise.
+- Viewing a demo never creates an exercise. After deleting one, choose **Recreate custom exercise**
+  to save a fresh entry with the original defaults. A movement merged into another exercise
+  stays out of the picker.
 
 ## Self-hosting
 
@@ -50,8 +65,9 @@ the service worker retains viewed media across app updates.
 
 On [HTTPS](SELF_HOSTING_HTTPS.md), the service worker keeps viewed demos locally. To take a plan
 to the gym, open **Library → 3D → Your plan**, pick a figure, and choose **Save 3D demos offline**.
-Wait for **Saved** before disconnecting. This includes the mapped exercises in routines and the
-active workout for the selected figure. You can repeat it after changing the plan or switching figures.
+Wait for **Saved** before disconnecting. This includes linked catalogue exercises and saved
+custom 3D exercises in routines and the active workout for the selected figure. You can repeat
+it after changing the plan or switching figures.
 The save button appears once a service worker controls the page. Reload after the initial install
 if needed.
 
@@ -66,11 +82,15 @@ The [shared map](../frontend/src/lib/talktofit-map.json) links 452 canonical ope
 movement variants and targeted muscles. Several catalogue entries can share a demonstration.
 An exercise's exact setup may vary from the demo. Original instructions, logged exercises,
 sets, weights and progression keep their existing IDs. Imported drawing aliases resolve to their
-canonical exercise. Custom exercises and uncertain matches keep their original media.
+canonical exercise. Ordinary custom exercises and uncertain matches keep their original media.
 
-The gallery includes the remaining movements, even when there is no openGym equivalent. For
-a matched movement, **Add to my plan** displays the openGym exercise it will add. Only that
-existing exercise goes into the plan.
+The [custom exercise manifest](../frontend/src/lib/talktofit-custom.json) covers the other
+251 movement slugs. The web and native clients use the same `custom_ttf_<slug>` IDs. Only the
+listed slugs qualify. Each entry specifies equipment (`eq`), body part (`bp`), target muscle
+(`tg`) and default logging mode (`mode`). Creation saves `mode`, `custom: true`, `mv: 2` and
+`primaries: [tg]` on the custom record. The web picker reads `hd: true` for timed holds,
+`ds: true` for distance, and `bp: "cardio"` for cardio. Existing routine prescriptions remain
+unchanged.
 
 The [player source](../frontend/vendor/talktofit) is bundled locally and loaded on demand.
 Normal frontend tests use small fixtures. Set `TALKTOFIT_DATA` for the check against the real

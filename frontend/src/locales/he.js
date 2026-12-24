@@ -1,6 +1,8 @@
 // Hebrew UI strings. Keys are the English source strings (see lib/i18n.js).
 export default {
   // TalktoFit
+  "Create custom exercise": "יצירת תרגיל מותאם אישית",
+  "Recreate custom exercise": "יצירה מחדש של התרגיל המותאם אישית",
   "View in 3D": "הצגה בתלת־ממד",
   "3D exercises": "תרגילים בתלת־ממד",
   "3D preview unavailable": "תצוגה מקדימה בתלת־ממד אינה זמינה",

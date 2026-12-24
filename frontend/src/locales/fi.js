@@ -1,6 +1,8 @@
 // Finnish UI strings. Keys are the English source strings (see lib/i18n.js).
 export default {
   // TalktoFit
+  "Create custom exercise": "Luo oma liike",
+  "Recreate custom exercise": "Luo oma liike uudelleen",
   "View in 3D": "Näytä 3D-mallina",
   "3D exercises": "3D-liikkeet",
   "3D preview unavailable": "3D-esikatselu ei ole saatavilla",

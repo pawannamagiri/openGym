@@ -2,6 +2,8 @@
 // Started by @jonasdkgit (#1039); the strings the app learnt since were filled in by the maintainer.
 export default {
   // TalktoFit
+  "Create custom exercise": "Opret egen øvelse",
+  "Recreate custom exercise": "Opret egen øvelse igen",
   "View in 3D": "Vis i 3D",
   "3D exercises": "Øvelser i 3D",
   "3D preview unavailable": "3D-visning er ikke tilgængelig",

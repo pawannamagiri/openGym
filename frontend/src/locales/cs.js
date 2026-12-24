@@ -1,6 +1,8 @@
 // Czech UI strings. Keys are the English source strings (see lib/i18n.js).
 export default {
   // TalktoFit
+  "Create custom exercise": "Vytvořit vlastní cvik",
+  "Recreate custom exercise": "Znovu vytvořit vlastní cvik",
   "View in 3D": "Zobrazit ve 3D",
   "3D exercises": "Cviky ve 3D",
   "3D preview unavailable": "3D náhled není k dispozici",

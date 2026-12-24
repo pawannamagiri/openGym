@@ -1,6 +1,8 @@
 // Bengali UI strings. Keys are the English source strings (see lib/i18n.js).
 export default {
   // TalktoFit
+  "Create custom exercise": "নিজস্ব ব্যায়াম তৈরি করুন",
+  "Recreate custom exercise": "নিজস্ব ব্যায়াম আবার তৈরি করুন",
   "View in 3D": "থ্রিডিতে দেখুন",
   "3D exercises": "থ্রিডি ব্যায়াম",
   "3D preview unavailable": "থ্রিডি প্রিভিউ পাওয়া যাচ্ছে না",

@@ -1,6 +1,8 @@
 // Vietnamese UI strings. Generated for openGym.
 export default {
   // TalktoFit
+  "Create custom exercise": "Tạo bài tập tùy chỉnh",
+  "Recreate custom exercise": "Tạo lại bài tập tùy chỉnh",
   "View in 3D": "Xem ở chế độ 3D",
   "3D exercises": "Bài tập 3D",
   "3D preview unavailable": "Không thể xem trước ở chế độ 3D",

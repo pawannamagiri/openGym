@@ -1,6 +1,8 @@
 // French UI strings. Keys are the English source strings (see lib/i18n.js).
 export default {
   // TalktoFit
+  "Create custom exercise": "Créer un exercice personnalisé",
+  "Recreate custom exercise": "Recréer l’exercice personnalisé",
   "View in 3D": "Voir en 3D",
   "3D exercises": "Exercices en 3D",
   "3D preview unavailable": "Aperçu 3D indisponible",

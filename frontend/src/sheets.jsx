@@ -30,6 +30,7 @@ import { nameIn, said } from './lib/a11y-name.js'
 import { nav, closeThenNav, navToWorkout } from './lib/nav.js'
 import { buildStarterPlan, starterPlanDays, starterPlanOptions, AWAY_PLANS } from './lib/starter.js'
 import { Exercise3D } from './components/Exercise3D.tsx'
+import { customMotion, savedDemos } from './lib/talktofit.ts'
 import './components/Exercise3D.css'
 import OwnExerciseMedia from './components/OwnExerciseMedia.jsx'
 import Media, { Thumb } from './components/Media.jsx'
@@ -1829,11 +1830,20 @@ export const exerciseHistorySheet = exId => ui().openSheet(close => <ExerciseHis
 // same sets, reps and weight go into each. New routine still starts one straight away.
 function AddToRoutine({ ex, close }) {
   const st = useStore(s => s.S)
+  // A sync can delete or merge the custom movement while sets are being
+  // configured. Do not write an orphan slot after the exercise disappeared.
+  const removed = () => {
+    const slug = customMotion(ex.id)
+    if (!slug || savedDemos(S()).has(slug)) return false
+    toast(t('Exercise deleted'))
+    return true
+  }
   const [picked, setPicked] = useState([])
   const toggle = id => setPicked(p => (p.includes(id) ? p.filter(x => x !== id) : [...p, id]))
   const addNew = () => {
     close()
     exConfigSheet(ex, null, cfg => {
+      if (removed()) return
       const r = { id: uid(), name: t('New routine'), emoji: DEFAULT_GLYPH, ex: [{ id: ex.id, ...cfg }] }
       update(s => { s.routines.push(r) })
       toast(t('“{0}” added to {1}', exerciseNameText(ex), r.name))
@@ -1846,6 +1856,7 @@ function AddToRoutine({ ex, close }) {
     if (!ids.length) return
     close()
     exConfigSheet(ex, null, cfg => {
+      if (removed()) return
       update(s => { for (const r of s.routines) if (ids.includes(r.id)) r.ex.push({ id: ex.id, ...structuredClone(cfg) }) })   // a copy each: an edit to one slot later must not reach the others
       const names = S().routines.filter(r => ids.includes(r.id)).map(r => r.name)
       if (names.length) toast(t('“{0}” added to {1}', exerciseNameText(ex), names.join(', ')))
@@ -2775,7 +2786,9 @@ function ExConfig({ ex, existing, onSave, onDelete, onReplace, close, routine, i
   // or timed like any other (#678). A saved duration/speed plan keeps its cardio form even after
   // the catalogue moved its exercise out of cardio (jumping jacks, #717).
   const speedUnit = speedUnitOf(st)
-  const seedStored = existing || initial || pickedExerciseConfig(ex.id, undefined, live)
+  // Older synced studio records may carry the mode without openGym's hd/ds flags.
+  const studioMode = customMotion(ex.id) && !ex.hd && !ex.ds && (ex.mode === 'time' || ex.mode === 'distance') ? ex.mode : undefined
+  const seedStored = existing || initial || pickedExerciseConfig(ex.id, studioMode, live)
   const seed = viewTarget(live, ex.id, seedStored)
   const cardioEx = isCardio(ex.id) || modeOf({ ...seed, id: ex.id }) === 'cardio'
   const [c, setDraft] = useState(() => {

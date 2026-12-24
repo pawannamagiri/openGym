@@ -1,6 +1,8 @@
 // Korean UI strings. Keys are the English source strings (see lib/i18n.js).
 export default {
   // TalktoFit
+  "Create custom exercise": "맞춤 운동 만들기",
+  "Recreate custom exercise": "맞춤 운동 다시 만들기",
   "View in 3D": "3D로 보기",
   "3D exercises": "3D 운동",
   "3D preview unavailable": "3D 미리 보기를 사용할 수 없습니다",

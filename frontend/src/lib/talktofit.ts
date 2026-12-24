@@ -1,7 +1,12 @@
-// TalktoFit identifiers belong to the demo only. Never put a motion ID in a
-// routine, treat a near match as the same exercise, or rewrite workout history.
+// Routines keep their openGym IDs. A gallery-only demo can become a custom
+// exercise on either client, with the same ID even after the user renames it.
 import mapping from './talktofit-map.json' with { type: 'json' }
-import { canonicalExId, isCustomEx } from './exercises.ts'
+import customMetadata from './talktofit-custom.json' with { type: 'json' }
+import { allExercises, canonicalExId, isCustomEx } from './exercises.ts'
+import { copyName } from './exercise-copy.ts'
+import { MUSCLE_MODEL } from './muscles.ts'
+import { CUSTOM_NAME_MAX } from './log-workout.ts'
+import type { CustomExercise } from './log-workout.ts'
 import type { Exercise } from '../types/library.ts'
 import type { State } from '../types/model.ts'
 import type { ClipHeader } from '../../vendor/talktofit'
@@ -24,16 +29,63 @@ export async function loadPlayer() {
 }
 
 const mapped = WEB_MOTIONS ? new Map(Object.entries(mapping)) : null
-export function motionOf(ex: Exercise | null | undefined): string | undefined {
-  if (!ex || ex.missing || isCustomEx(ex)) return
-  return mapped?.get(canonicalExId(ex.id))
+const extras = WEB_MOTIONS ? new Map(Object.entries(customMetadata)) : null
+const PREFIX = 'custom_ttf_'
+
+export type MotionProfile = Partial<State> & {
+  customEx?: CustomExercise[]
+  deleted?: { customEx?: Record<string, number> }
 }
 
-export function planMotions(s: Partial<State>): Set<string> {
+// The prefix by itself is never enough. In particular, an arbitrary custom
+// exercise with the same name as a stock lift must keep its own media.
+export function customMotion(id: unknown): string | undefined {
+  if (!WEB_MOTIONS || typeof id !== 'string' || !id.startsWith(PREFIX)) return
+  const slug = id.slice(PREFIX.length)
+  if (extras?.has(slug)) return slug
+}
+
+export function motionOf(ex: Exercise | null | undefined): string | undefined {
+  if (!ex || ex.missing) return
+  return customMotion(ex.id) || (isCustomEx(ex) ? undefined : mapped?.get(canonicalExId(ex.id)))
+}
+
+// Use the live profile, never a display name or a stale copy held by a sheet.
+// As in sync-merge, an edit newer than a removal can keep an exercise.
+export function savedDemos(s: MotionProfile): Map<string, CustomExercise> {
+  const saved = new Map<string, CustomExercise>()
+  for (const ex of s.customEx || []) {
+    const slug = customMotion(ex?.id)
+    if (!slug || s.exMerged?.[ex.id]?.into) continue
+    const removed = Number(s.deleted?.customEx?.[ex.id])
+    if (removed > 0 && !(Number(ex._ts) > removed)) continue
+    saved.set(slug, ex)
+  }
+  return saved
+}
+
+// This is a preview only. The user must choose create (or explicitly recreate)
+// before a store update can stamp and register this exercise.
+export function customDemo(s: MotionProfile, row: Motion): CustomExercise | undefined {
+  const meta = extras?.get(row.id)
+  if (!meta || !row.name.trim()) return
+  const id = PREFIX + row.id
+  if (s.exMerged?.[id]?.into || s.customEx?.some(ex => ex?.id === id)) return
+  const taken = new Set(allExercises(s).map(e => String(e?.n || '').trim().toLowerCase()))
+  const name = row.name.trim().slice(0, CUSTOM_NAME_MAX)
+  const n = taken.has(name.toLowerCase()) ? copyName(name, taken) : name
+  return {
+    id, n, custom: true, eq: meta.eq, bp: meta.bp, tg: meta.tg, primaries: [meta.tg], mv: MUSCLE_MODEL,
+    mode: meta.mode, ...(meta.mode === 'time' ? { hd: true } : meta.mode === 'distance' ? { ds: true } : {}),
+  }
+}
+
+export function planMotions(s: MotionProfile, saved = savedDemos(s)): Set<string> {
   const ids = new Set<string>()
   const add = (entry: { id: string }) => {
-    const id = motionOf(entry)
-    if (id) ids.add(id)
+    const slug = motionOf(entry)
+    if (!slug || s.exMerged?.[entry.id]?.into) return
+    if (!customMotion(entry.id) || saved.has(slug)) ids.add(slug)
   }
   for (const r of s.routines || []) r?.ex?.forEach(add)
   s.active?.entries?.forEach(add)
@@ -61,12 +113,14 @@ export async function motionCatalog(signal: AbortSignal): Promise<Motion[]> {
 }
 
 // Accept punctuation, case and different word order ("press bench", "pushup").
-export function findMotions(rows: Motion[], search: string, translated?: (name: string) => string): Motion[] {
+export function findMotions(
+  rows: Motion[], search: string, translated?: (name: string) => string, saved?: Map<string, CustomExercise>,
+): Motion[] {
   const words = search.toLowerCase().split(/[\s.,'’()/-]+/).filter(Boolean)
   if (!words.length) return rows
   return rows.filter(row => {
     const names = row.muscles.map(m => m.name)
-    const haystack = [row.name, ...names, ...(translated ? names.map(translated) : [])]
+    const haystack = [row.name, saved?.get(row.id)?.n, ...names, ...(translated ? names.map(translated) : [])]
       .join(' ').toLowerCase().replace(/[\s.,'’()/-]+/g, '')
     return words.every(word => haystack.includes(word))
   })

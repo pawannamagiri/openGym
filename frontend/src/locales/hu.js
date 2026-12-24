@@ -1,6 +1,8 @@
 // Hungarian UI strings. Keys are the English source strings (see lib/i18n.js).
 export default {
   // TalktoFit
+  "Create custom exercise": "Saját gyakorlat létrehozása",
+  "Recreate custom exercise": "Saját gyakorlat újbóli létrehozása",
   "View in 3D": "Megtekintés 3D-ben",
   "3D exercises": "3D-s gyakorlatok",
   "3D preview unavailable": "A 3D-s előnézet nem érhető el",

@@ -1,6 +1,8 @@
 // Swedish UI strings. Keys are the English source strings (see lib/i18n.js).
 export default {
   // TalktoFit
+  "Create custom exercise": "Skapa egen övning",
+  "Recreate custom exercise": "Skapa egen övning igen",
   "View in 3D": "Visa i 3D",
   "3D exercises": "Övningar i 3D",
   "3D preview unavailable": "3D-förhandsvisningen är inte tillgänglig",

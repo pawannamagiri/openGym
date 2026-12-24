@@ -1,5 +1,7 @@
 export default {
   // TalktoFit
+  "Create custom exercise": "建立自訂動作",
+  "Recreate custom exercise": "重新建立自訂動作",
   "View in 3D": "以 3D 檢視",
   "3D exercises": "3D 動作",
   "3D preview unavailable": "無法顯示 3D 預覽",

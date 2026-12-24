@@ -1,6 +1,8 @@
 // Indonesian UI strings. Keys are the English source strings (see lib/i18n.js).
 export default {
   // TalktoFit
+  "Create custom exercise": "Buat latihan khusus",
+  "Recreate custom exercise": "Buat ulang latihan khusus",
   "View in 3D": "Lihat dalam 3D",
   "3D exercises": "Latihan 3D",
   "3D preview unavailable": "Pratinjau 3D tidak tersedia",

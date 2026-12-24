@@ -1,6 +1,8 @@
 // Ukrainian UI strings. Keys are the English source strings (see lib/i18n.js).
 export default {
   // TalktoFit
+  "Create custom exercise": "Створити власну вправу",
+  "Recreate custom exercise": "Створити власну вправу знову",
   "View in 3D": "Переглянути в 3D",
   "3D exercises": "Вправи в 3D",
   "3D preview unavailable": "Попередній перегляд у 3D недоступний",

@@ -1,6 +1,8 @@
 // Russian UI strings. Keys are the English source strings (see lib/i18n.js).
 export default {
   // TalktoFit
+  "Create custom exercise": "Создать своё упражнение",
+  "Recreate custom exercise": "Создать своё упражнение заново",
   "View in 3D": "Смотреть в 3D",
   "3D exercises": "Упражнения в 3D",
   "3D preview unavailable": "Предпросмотр 3D недоступен",

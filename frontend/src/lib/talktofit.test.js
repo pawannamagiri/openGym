@@ -2,9 +2,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { EXIDX, canonicalExId } from './exercises.ts'
+import { CATALOGUE, EXIDX, canonicalExId, registerCustom } from './exercises.ts'
+import { MUSCLE_NAME } from './muscles.ts'
+import { defaultConfig } from './history/new-exercise.ts'
+import { modeOf } from './history/modes.ts'
+import extras from './talktofit-custom.json'
 import mapping from './talktofit-map.json'
-import { dependencies, findMotions, motionCatalog, motionOf, planMotions, savePlan } from './talktofit.ts'
+import { customDemo, customMotion, dependencies, findMotions, motionCatalog, motionOf, planMotions, savedDemos, savePlan } from './talktofit.ts'
 import { Library, readClip, Skin } from '../../vendor/talktofit'
 import { Asset } from '../../vendor/talktofit/asset.ts'
 
@@ -46,6 +50,70 @@ describe('3D exercise links', () => {
     expect([...planMotions(state)]).toEqual([row.id, mapping['3359'], 'barbell-squat'])
     expect(state).toEqual(before)
     expect(planMotions({}).size).toBe(0)
+  })
+})
+
+describe('the shared custom gallery', () => {
+  const motion = { ...row, id: 'rkc-plank', name: 'RKC Plank' }
+  const id = 'custom_ttf_rkc-plank'
+
+  it('uses openGym metadata and the same mode in a fresh routine for every extra clip', () => {
+    const equipment = new Set(CATALOGUE.map(e => e.eq))
+    const areas = new Set(CATALOGUE.map(e => e.bp))
+    const linked = new Set(Object.values(mapping))
+    expect(Object.keys(extras)).toHaveLength(251)
+    const own = Object.entries(extras).map(([slug, meta]) => {
+      expect(linked.has(slug)).toBe(false)
+      expect(equipment.has(meta.eq)).toBe(true)
+      expect(areas.has(meta.bp)).toBe(true)
+      expect(Object.hasOwn(MUSCLE_NAME, meta.tg)).toBe(true)
+      const made = customDemo({}, { id: slug, name: slug })
+      expect(made).toMatchObject({ ...meta, id: 'custom_ttf_' + slug, custom: true, mv: 2, primaries: [meta.tg] })
+      expect(motionOf(made)).toBe(slug)
+      expect(customMotion(made.id)).toBe(slug)
+      return made
+    })
+    registerCustom(own)
+    try {
+      for (const ex of own) expect(modeOf({ ...defaultConfig(ex.id), id: ex.id }), ex.id).toBe(ex.mode)
+    } finally { registerCustom([]) }
+    expect(extras['kettlebell-suitcase-carry'].mode).toBe('distance')
+    expect(extras['rkc-plank'].mode).toBe('time')
+    expect(extras['side-plank-lateral-raise'].mode).toBe('reps')
+    expect(extras['freestyle-swim'].mode).toBe('cardio')
+    expect(extras['long-run'].mode).toBe('cardio')
+  })
+
+  it('rejects unlisted, mapped and missing custom IDs regardless of their name', () => {
+    for (const key of ['c123', 'custom_ttf_', 'custom_ttf_constructor', 'custom_ttf_barbell-bench-press', 'custom_ttf_../rkc-plank']) {
+      expect(motionOf({ id: key, custom: true, n: 'RKC Plank' })).toBeUndefined()
+    }
+    expect(customDemo({}, row)).toBeUndefined()
+    expect(customDemo({}, { ...row, id: '../not-listed' })).toBeUndefined()
+    expect(motionOf({ id, custom: true, missing: true })).toBeUndefined()
+  })
+
+  it('includes saved studio items in plan downloads, preserves renamed entries and skips removals', () => {
+    const edited = { id, custom: true, n: 'My hard hold', eq: 'weighted', _ts: 20 }
+    const state = { customEx: [edited], routines: [{ ex: [{ id }] }], active: { entries: [{ id }] } }
+    expect([...planMotions(state)]).toEqual(['rkc-plank'])
+    expect([...planMotions({ ...state, routines: [] })]).toEqual(['rkc-plank'])
+    expect(findMotions([motion], 'hard hold', undefined, savedDemos(state))).toEqual([motion])
+    expect(customDemo(state, motion)).toBeUndefined()
+    expect(savedDemos(state).get(motion.id)).toBe(edited)
+    expect(planMotions({ ...state, customEx: [] }).size).toBe(0)
+    expect(planMotions({ ...state, deleted: { customEx: { [id]: 21 } } }).size).toBe(0)
+    expect(planMotions({ ...state, deleted: { customEx: { [id]: 19 } } }).size).toBe(1)
+    const merged = { ...state, customEx: [], exMerged: { [id]: { into: '0025' } } }
+    expect(customDemo(merged, motion)).toBeUndefined()
+    expect(planMotions(merged).size).toBe(0)
+  })
+
+  it('uses the same stable ID with a unique name on a collision, without editing an unrelated custom', () => {
+    const prior = { id: 'c1', custom: true, n: 'rkc plank' }
+    const state = { customEx: [prior] }
+    expect(customDemo(state, motion)).toMatchObject({ id, n: 'RKC Plank 2' })
+    expect(state.customEx).toEqual([{ id: 'c1', custom: true, n: 'rkc plank' }])
   })
 })
 
@@ -146,7 +214,10 @@ if (process.env.TALKTOFIT_DATA) {
     const rows = await motionCatalog(signal())
     const ids = new Set(rows.map(m => m.id))
     expect(ids.size).toBe(680)
-    expect(Object.values(mapping).filter(slug => !ids.has(slug))).toEqual([])
+    expect(new Set([...Object.values(mapping), ...Object.keys(extras)])).toEqual(ids)
+    const customs = rows.map(row => customDemo({}, row)).filter(Boolean)
+    expect(customs).toHaveLength(251)
+    expect(customs.every(ex => rows.some(row => row.id === motionOf(ex) && row.name === ex.n))).toBe(true)
     const bytes = path => Uint8Array.from(readFileSync(join(root, path))).buffer
     const rigs = new Map()
     for (const row of rows) {

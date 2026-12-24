@@ -1,6 +1,8 @@
 // Simplified Chinese UI strings. Keys are the English source strings (see lib/i18n.js).
 export default {
   // TalktoFit
+  "Create custom exercise": "创建自定义动作",
+  "Recreate custom exercise": "重新创建自定义动作",
   "View in 3D": "查看 3D 演示",
   "3D exercises": "3D 动作",
   "3D preview unavailable": "无法预览 3D 动作",

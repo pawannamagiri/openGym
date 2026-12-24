@@ -1,6 +1,8 @@
 // Turkish UI strings. Keys are the English source strings (see lib/i18n.js).
 export default {
   // TalktoFit
+  "Create custom exercise": "Özel egzersiz oluştur",
+  "Recreate custom exercise": "Özel egzersizi yeniden oluştur",
   "View in 3D": "3B görüntüle",
   "3D exercises": "3B egzersizler",
   "3D preview unavailable": "3B önizleme kullanılamıyor",

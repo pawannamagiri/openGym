@@ -1,6 +1,8 @@
 // Lithuanian UI strings. Keys are the English source strings (see lib/i18n.js).
 export default {
   // TalktoFit
+  "Create custom exercise": "Sukurti savo pratimą",
+  "Recreate custom exercise": "Iš naujo sukurti savo pratimą",
   "View in 3D": "Žiūrėti 3D",
   "3D exercises": "3D pratimai",
   "3D preview unavailable": "3D peržiūra nepasiekiama",
