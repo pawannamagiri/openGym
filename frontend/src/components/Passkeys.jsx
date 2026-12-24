@@ -264,9 +264,20 @@ export function PairSheet({ close }) {
   useEffect(() => {
     if (!pair) return
     setExpired(false)
+    const check = () => { if (Date.now() >= pair.expires) setExpired(true) }
     const timer = setTimeout(() => setExpired(true), Math.max(0, pair.expires - Date.now()))
-    return () => clearTimeout(timer)
+    document.addEventListener('visibilitychange', check)
+    return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', check) }
   }, [pair])
+  // Only the server origin and deployment path belong here. Search and hash can
+  // carry private sign-in details, and the pairing code must never enter a URL.
+  const site = !MOBILE && window.location.protocol === 'https:'
+    ? window.location.origin + window.location.pathname.replace(/\/(?:index\.html)?$/, '')
+    : null
+  const copy = async () => {
+    if (!pair || Date.now() >= pair.expires) { setExpired(true); return }
+    if (await copyText(pair.code)) toast(t('Copied'))
+  }
   const passkey = !MOBILE && !!st && st.passkeys.length > 0
   const made = async proof => {
     const r = await post('/api/pair/create', proof)
@@ -286,8 +297,15 @@ export function PairSheet({ close }) {
       <div className="muted small" style={{ marginBottom: 14 }}>
         {t('On the openGym app, choose “Connect to my server”, then enter this address and the code below. It expires in 5 minutes.')}
       </div>
+      {site && <div style={{ marginBottom: 14 }}>
+        <div className="small"><strong translate="no">Strideform</strong> · {t('Today')} → {t('Settings')} → {t('Pairing code')}</div>
+        <div className="muted small" style={{ marginTop: 8 }}>{t('Server address')}</div>
+        <bdi dir="ltr" className="small" style={{ overflowWrap: 'anywhere', userSelect: 'all' }}>{site}</bdi>
+      </div>}
       {/* Read out or typed character by character: left to right in every language. */}
       <div className="card" dir="ltr" style={{ textAlign: 'center', fontSize: '1.875rem', fontWeight: 700, letterSpacing: '.16em', padding: '18px 0' }}>{pair.code}</div>
+      <div style={{ height: 12 }} />
+      <Button icon="copy" onClick={copy}>{t('Copy code')}</Button>
     </>}
     <div style={{ height: 12 }} />
     <Button onClick={close}>{t('Done')}</Button>

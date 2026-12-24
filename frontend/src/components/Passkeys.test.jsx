@@ -415,6 +415,34 @@ describe('Settings: pairing the mobile app', () => {
     expect(mocks.calls.at(-1)).toEqual({ path: '/api/pair/create', method: 'POST', body: { cid: 'login-cid', credential: { id: 'k1' } } })
     expect(host.textContent).toContain('K7WQ2MZP')
     expect(host.textContent).toMatch(/expires in 5 minutes/)
+    expect(mocks.copyText).not.toHaveBeenCalled()
+    await click(host, 'Copy code')
+    expect(mocks.copyText).toHaveBeenCalledWith('K7WQ2MZP')
+    expect(mocks.toast).toHaveBeenCalledWith('Copied')
+  })
+  it('shows the Strideform server after proof, excludes queries and hides suspended codes on return', async () => {
+    const home = window.location.href
+    const before = Date.now()
+    try {
+      window.happyDOM.setURL('https://private.example:14443/gym/?link=private-link#/settings/account')
+      mocks.answers['GET /api/account/passkeys'] = LIST
+      mocks.answers['POST /api/pair/create'] = { code: 'DEMO1234' }
+      const host = mount(<PairSheet close={() => {}} />)
+      await settle()
+      expect(host.textContent).not.toContain('private.example')
+      await click(host, 'Confirm with a passkey')
+      expect(host.textContent).toContain('Strideform')
+      expect(host.querySelector('bdi[dir=ltr]').textContent).toBe('https://private.example:14443/gym')
+      expect(host.textContent).not.toContain('private-link')
+      expect(host.innerHTML).not.toContain('settings/account')
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(before + 6 * 60_000)
+      act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+      expect(host.textContent).toContain('This code has expired.')
+      expect(host.textContent).not.toContain('DEMO1234')
+      expect(button(host, 'Copy code')).toBeUndefined()
+      expect(mocks.copyText).not.toHaveBeenCalled()
+    } finally { window.happyDOM.setURL(home) }
   })
   it('takes the password where that is the proof, and words a refusal', async () => {
     mocks.answers['GET /api/account/passkeys'] = { passkeys: [], password: true, lastWayIn: true }
