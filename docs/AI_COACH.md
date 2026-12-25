@@ -799,3 +799,10 @@ rows. Coach can compare individual rep and weight targets, alternating timed hol
 varying intervals. Missing measurements and unsupported progression rules stay ungraded.
 The paired client can include a personal goal in a reviewed message. It needs no new
 server profile field.
+
+If a thread advertises `maxDemoIds`, the client can include `demoIds` with a plan,
+revision or review request. The list contains standard catalogue IDs with in-app
+demonstrations. It stays in the queue for that request only. The provider sees
+`demo: true` on matching candidates. Existing exercises stay available. New candidates
+keep the same primary muscle, equipment, body part, category and catalogue tier.
+The preference breaks ties and never authorizes changes to a saved routine.

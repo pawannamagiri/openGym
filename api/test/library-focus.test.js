@@ -12,6 +12,40 @@ const { focusOf } = await import('../coach/core/library.js');
 const waist = lib => lib.filter(e => e.bp === 'waist');
 const H = 'h'.repeat(16);
 
+test('demo preference preserves the candidate mix and exercises the user names or already trains', async () => {
+  const { LIBRARY, LIB_BY_ID } = await import('../coach/core/library.js');
+  const demoIds = ['0001', '0006', '0025', '1459', '10168', '3593'];
+  const familiar = LIBRARY.find(e => e.n === 'dumbbell stiff leg deadlift');
+  const shape = ({ id }) => {
+    const e = LIB_BY_ID.get(id);
+    return [e.eq, e.bp, e.tg, e.c];
+  };
+  const equipment = ['dumbbell'];
+  const original = payload.librarySlice({}, equipment);
+  const guided = payload.librarySlice({}, equipment, { demoIds });
+  assert.deepEqual(guided.map(shape), original.map(shape));
+  assert.equal(new Set(guided.map(e => e.id)).size, guided.length);
+  assert.ok(guided.filter(e => e.demo).length > original.filter(e => demoIds.includes(e.id)).length);
+  assert.ok(guided.every(e => !!e.demo === demoIds.includes(e.id)));
+  assert.ok(!guided.some(e => e.id === '0025'), 'demo availability cannot unlock a barbell exercise');
+  assert.ok(original.some(e => e.id === familiar.id));
+  assert.ok(guided.some(e => e.id === '1459' && e.demo));
+  for (const protect of [{ keep: [familiar.id] }, { focus: 'Please keep my dumbbell stiff-leg deadlift.' }]) {
+    const list = payload.librarySlice({}, equipment, { ...protect, demoIds });
+    assert.ok(list.some(e => e.id === familiar.id && !e.demo));
+  }
+  const base = sampleState({ routines: [], workouts: [] });
+  const previous = { routines: [{ id: 'prior', ex: [{ id: familiar.id }] }] };
+  const revised = payload.build(base, { handle: H, kind: 'create', demoIds, refine: 'Keep it short', previous });
+  assert.ok(revised.library.some(e => e.id === familiar.id));
+  const review = payload.build(base, { handle: H, kind: 'review', demoIds });
+  assert.ok(review.library.some(e => e.demo));
+  const plain = payload.build(base, { handle: H, kind: 'review' });
+  assert.ok(!plain.library.some(e => e.demo));
+  const ask = payload.build(base, { handle: H, kind: 'ask', demoIds, note: 'Which day?' });
+  assert.ok(!ask.library.some(e => e.demo));
+});
+
 test('the body parts and muscles a note names, in a few languages, whole words only', () => {
   const f = focusOf('I want more core work and bigger biceps');
   assert.ok(f.parts.has('waist') && f.parts.has('upper arms'));

@@ -286,6 +286,8 @@ export function enqueue(uid, opts, savePrompt = null) {
     trigger: opts.trigger || 'manual',                // 'manual' | 'scheduled'
     workoutId: opts.workoutId ? String(opts.workoutId).slice(0, 128) : null,
     workoutSnapshot: savePrompt && opts.kind === 'debrief' ? selectedWorkout(S, opts.workoutId) : null,
+    // A one-request hint from the paired app. Do not store its catalogue on the profile.
+    demoIds: savePrompt && opts.demoIds ? opts.demoIds.slice() : undefined,
     intake: opts.intake || null,
     note: clampMessage(opts.note),
     refine: clampMessage(opts.refine),
@@ -430,6 +432,7 @@ async function execute(job) {
     refine: job.refine,
     previous: pendingCreate?.bundle || null,
     workoutId: job.workoutId,
+    demoIds: job.demoIds,
     today: job.today,
     focus: job.focus,
     vitals: job.vitals,

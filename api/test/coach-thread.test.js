@@ -123,6 +123,41 @@ test('the paired conversation keeps the plan and owns its history from setup thr
   assert.equal((await client('other-profile').request()).coach.chat.length, 0);
 });
 
+test('demo preference applies only to this request, with no catalogue stored or forwarded', async () => {
+  const { adapterFor } = await import('../coach/adapters/index.js');
+  const fixture = adapterFor('fixture');
+  const original = fixture.invoke;
+  const received = [];
+  fixture.invoke = async options => {
+    received.push(JSON.parse(options.prompt.split('## Payload\n\n```json\n').at(-1).split('\n')[0]));
+    return original.call(fixture, options);
+  };
+  try {
+    const uid = 'mobile-demos';
+    const { request, send, settle } = client(uid);
+    writeState(root, uid, sampleState({ coach: null }));
+    const ready = await send(await request(), 'settings', { settings });
+    assert.equal(ready.maxDemoIds, 1024);
+    for (const demoIds of [null, [], ['custom_a'], ['0025', '0025'], [1], ['2'], Array(1025).fill('0025')]) {
+      await send(ready, 'plan', { demoIds }, 400);
+    }
+    await send(ready, 'ask', { text: 'A question', demoIds: ['0001'] }, 400);
+    assert.equal(received.length, 0);
+    await send(ready, 'plan', { demoIds: ['0001', '1459', '99999'] });
+    const plan = await settle();
+    assert.equal(plan.pending.kind, 'create');
+    assert.ok(received[0].library.some(e => e.id === '0001' && e.demo));
+    assert.ok(!JSON.stringify(received[0]).includes('99999'));
+    assert.equal(received[0].demoIds, undefined);
+    assert.ok(!JSON.stringify(jobs.readState(uid)).includes('demoIds'));
+    const dismissed = await send(plan, 'dismiss');
+    await send(dismissed, 'plan');
+    await settle();
+    assert.equal(received.length, 2);
+    assert.ok(!received[1].library.some(e => e.demo));
+  } finally { fixture.invoke = original; }
+});
+
 test('a debrief keeps the exact selected session, including IDs with the same long prefix', async () => {
   const uid = 'mobile-debrief';
   const { request, send, settle } = client(uid);

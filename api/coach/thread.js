@@ -6,6 +6,7 @@ import { isDeepStrictEqual } from 'node:util';
 import * as jobs from './jobs.js';
 import * as config from './config.js';
 import { DATA_CATEGORIES, shareOf } from './core/categories.js';
+import { MAX_DEMO_IDS, validDemoIds } from './core/library.js';
 import { cadenceTarget } from './cadence.js';
 import { baseUrlFor } from './core/providers.js';
 
@@ -118,7 +119,7 @@ function view(uid, s, cfg, lib) {
   const { profile, chat, log, cadence, share, web, cadenceFor } = c;
   return {
     version: 1, userID: uid, revision: s._rev || 0, writeID: s._wid || null,
-    disclosure: disclosure(cfg), maxMessageLen: cfg.maxMessageLen, exactWorkoutDebrief: true,
+    disclosure: disclosure(cfg), maxMessageLen: cfg.maxMessageLen, exactWorkoutDebrief: true, maxDemoIds: MAX_DEMO_IDS,
     consent: lib.hasConsent(s), canUndo: lib.canRevert(s),
     webAvailable: !!(cfg.web && config.providerMeta(cfg).web), community: !!cfg.community,
     coach: {
@@ -196,6 +197,10 @@ function apply(uid, original, body, cfg, lib, write) {
   } else {
     check(prompts.has(action) && (body.text == null || typeof body.text === 'string'));
     opts = { ...promptFor(s, pending, body, cfg.maxMessageLen), lang: 'en' };
+    if (body.demoIds !== undefined) {
+      check(['plan', 'refine', 'review'].includes(action) && validDemoIds(body.demoIds));
+      opts.demoIds = body.demoIds;
+    }
     lib.appendChat(s, { role: 'user', kind: 'text', text: displayText(body) });
   }
 

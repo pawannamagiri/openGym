@@ -943,9 +943,15 @@ export function build(S, opts = {}) {
     // A review names mostly what is already trained; 60 candidates is plenty for a swap. But
     // REVIEW_FRESH of them are always new to the plan, and the body parts the note or the
     // profile names get the bigger share (#829: "more core" offered four ab exercises).
-    p.library = librarySlice(S, p.coachProfile?.equipment, { keep: trainedIds(S, workouts), max: 60, fresh: REVIEW_FRESH, focus: focusTexts(p.coachProfile, opts.note) });
+    p.library = librarySlice(S, p.coachProfile?.equipment, { keep: trainedIds(S, workouts), max: 60, fresh: REVIEW_FRESH,
+      focus: focusTexts(p.coachProfile, opts.note), demoIds: opts.demoIds });
   } else {
-    p.library = librarySlice(S, p.coachProfile?.equipment, { keep: trainedIds(S, S.workouts || []), focus: focusTexts(p.coachProfile, opts.refine) });
+    const keep = trainedIds(S, S.workouts || []);
+    if (opts.demoIds && opts.previous) {
+      for (const r of list(opts.previous.routines)) for (const e of list(r?.ex)) keep.push(e?.id);
+    }
+    p.library = librarySlice(S, p.coachProfile?.equipment, { keep,
+      focus: focusTexts(p.coachProfile, opts.refine), demoIds: opts.demoIds });
     // Creation for a returning user: what they have actually handled, so proposed baselines
     // start from evidence rather than optimism (B2/FR-20).
     const best = {};

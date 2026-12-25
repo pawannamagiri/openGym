@@ -220,11 +220,32 @@ function laneOrder(entries, muscles) {
   });
 }
 
+// Only change the pool of new candidates. Preserve every existing selection
+// and each slot's body part, primary muscle, equipment, category and tier.
+// No personal or custom IDs are needed to describe the app's built-in demos.
+function preferDemos(out, candidates, keep, focus, demos) {
+  const bucket = e => [TIER_OF.get(e.id), e.bp, e.tg, e.eq, e.c].join('|');
+  const chosen = new Set(out.map(e => e.id));
+  const spares = new Map();
+  for (const e of candidates) {
+    if (chosen.has(e.id) || !demos.has(e.id)) continue;
+    const k = bucket(e);
+    if (!spares.has(k)) spares.set(k, []);
+    spares.get(k).push(e);
+  }
+  const words = s => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const notes = words((Array.isArray(focus) ? focus : [focus]).filter(x => typeof x === 'string').join(' '));
+  return out.map(e => {
+    if (keep.has(e.id) || demos.has(e.id) || isStretch(e) || notes.includes(words(e.n))) return e;
+    return spares.get(bucket(e))?.shift() ?? e;
+  });
+}
+
 /* `focus` is the free text the person gave (note, question, goal, likes); `fresh` is how many
    slots stay for exercises outside `keep` however much the plan and history pin, so a review has
    something to swap in (#829). It can take the slice past `max`, never past MAX_LIBRARY unless
    `keep` alone does. */
-export function librarySlice(S, equipment, { keep = [], max = MAX_LIBRARY, focus = [], fresh = 0 } = {}) {
+export function librarySlice(S, equipment, { keep = [], max = MAX_LIBRARY, focus = [], fresh = 0, demoIds } = {}) {
   const wanted = (equipment || []).map(x => String(x).toLowerCase());
   // A custom exercise's name and body part are whatever the person typed, and its id is
   // whatever the client wrote; all three ride into every prompt. Cut to the bounds payload.js
@@ -295,7 +316,20 @@ export function librarySlice(S, equipment, { keep = [], max = MAX_LIBRARY, focus
   }
   // The type travels only on the exercises of a type the person asked about, so the Coach can tell
   // the yoga from the rest without every entry paying for a field it does not need.
-  return [...customs, ...out].map(e => (named.kinds.has(e.c) ? { ...slim(e), c: e.c } : slim(e)));
+  const demos = demoIds?.length ? new Set(demoIds) : null;
+  const choices = demos ? preferDemos(out, base, pinned, focus, demos) : out;
+  return [...customs, ...choices].map(e => {
+    const item = slim(e);
+    if (named.kinds.has(e.c)) item.c = e.c;
+    if (demos?.has(e.id) && !e.custom) item.demo = true;
+    return item;
+  });
+}
+
+export const MAX_DEMO_IDS = 1024;
+export function validDemoIds(ids) {
+  return Array.isArray(ids) && ids.length > 0 && ids.length <= MAX_DEMO_IDS &&
+    ids.every(id => typeof id === 'string' && /^[0-9]{4,5}$/.test(id)) && new Set(ids).size === ids.length;
 }
 
 /* ---------- candidates for a swap in the middle of a workout (the `adapt` job) ----------
