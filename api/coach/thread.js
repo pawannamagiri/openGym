@@ -5,7 +5,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import * as jobs from './jobs.js';
 import * as config from './config.js';
-import { DATA_CATEGORIES } from './core/payload.js';
+import { DATA_CATEGORIES, shareOf } from './core/categories.js';
 import { cadenceTarget } from './cadence.js';
 import { baseUrlFor } from './core/providers.js';
 
@@ -119,7 +119,10 @@ function view(uid, s, cfg, lib) {
     disclosure: disclosure(cfg), maxMessageLen: cfg.maxMessageLen,
     consent: lib.hasConsent(s), canUndo: lib.canRevert(s),
     webAvailable: !!(cfg.web && config.providerMeta(cfg).web), community: !!cfg.community,
-    coach: { profile, chat, log: list(log).map(entry => lib.presentProposal(s, entry)), cadence, share, web, cadenceFor, reviewTimeZone: s.reminder?.tz || 'UTC' },
+    coach: {
+      profile, chat, log: list(log).map(entry => lib.presentProposal(s, entry)), cadence,
+      share: lib.hasConsent(s) ? shareOf(s) : share, web, cadenceFor, reviewTimeZone: s.reminder?.tz || 'UTC'
+    },
     ...status, pending
   };
 }
@@ -172,7 +175,7 @@ function apply(uid, original, body, cfg, lib, write) {
   } else if (action === 'remember') {
     const msg = list(s.coach.chat).find(m => m?.role === 'coach' && m.id === body.messageId);
     const item = list(msg?.actions)[body.index];
-    check(integer(body.index, 0, 7) && item?.type === 'note' && short(item.text, 300));
+    check(integer(body.index, 0, 7) && item?.type === 'note' && !item.saved && short(item.text, 300));
     const current = String(s.coach.profile.notes || '').trim();
     const notes = [current, item.text].filter(Boolean).join('\n');
     check(notes.length <= 600, 'notes-full', 409);

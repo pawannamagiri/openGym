@@ -7,7 +7,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import os from 'node:os';
 
 const API = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = f => fs.readFileSync(path.join(API, f), 'utf8');
@@ -48,6 +49,11 @@ test('every local module and folder server.js reaches, at any depth, is copied i
   const files = new Set(lines.find(l => /^COPY\s+server\.js\b/.test(l)).trim().split(/\s+/).slice(1, -1));
   const dirs = new Set(lines.map(l => l.match(/^COPY\s+([\w-]+)\s+\.\/\1\/?\s*$/)?.[1]).filter(Boolean));
 
+  const shared = '../frontend/src/lib/';
+  const compose = read('../docker-compose.yml');
+  assert.match(compose, /coachlib: \.\/frontend\/src\/lib\s*$/m);
+  assert.ok(lines.includes('COPY --from=coachlib / /frontend/src/lib/'));
+  assert.ok(lines.includes('RUN ln -s /app /api'), 'shared helpers can resolve api/coach/core');
   const seen = new Set(['server.js']);
   const queue = ['server.js'];
   const outside = [];
@@ -56,6 +62,10 @@ test('every local module and folder server.js reaches, at any depth, is copied i
     for (const spec of relImports(read(file))) {
       // Posix separators, so the names match the Dockerfile's on Windows too (#1570).
       const rel = path.relative(API, path.resolve(API, path.dirname(file), spec)).split(path.sep).join('/');
+      if (file === 'coach/thread.js' && rel === shared + 'coach-decisions.js') {
+        seen.add(rel);
+        continue;
+      }
       if (rel.startsWith('..')) { outside.push(`${file} -> ${spec}`); continue; }
       if (seen.has(rel) || !fs.existsSync(path.join(API, rel))) continue;
       seen.add(rel);
@@ -63,10 +73,28 @@ test('every local module and folder server.js reaches, at any depth, is copied i
     }
   }
   assert.ok(seen.has('oidc/config.js') && seen.has('coach/jobs.js'), 'the walk reaches into the folders');
-  assert.deepEqual(outside, [], 'the image only holds api/, so nothing may import from outside it');
+  assert.ok(seen.has(shared + 'coach-decisions.js'), 'the native thread uses the shared editor');
+  assert.deepEqual(outside, [], 'the image only includes api/ and the shared frontend/src/lib directory');
   const missing = [...seen].filter(f => {
+    if (f.startsWith(shared)) return false;
     const top = f.split('/')[0];
     return top === f ? !files.has(f) : !dirs.has(top);
   });
   assert.deepEqual(missing, [], `copy these in api/Dockerfile: ${missing.join(', ')}`);
+});
+
+// A source scan of the web helpers would also follow TypeScript type imports
+// and lazy browser-only actions. Load the actual runtime graph in isolation.
+test('native Coach decisions load with only the directories supplied to the API image', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'coach-image-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  for (const folder of ['api/coach/core', 'frontend/src/lib']) {
+    fs.cpSync(path.join(API, '..', folder), path.join(dir, folder), { recursive: true });
+  }
+  for (const pkg of ['api', 'frontend']) {
+    fs.copyFileSync(path.join(API, 'package.json'), path.join(dir, pkg, 'package.json'));
+  }
+  const lib = await import(pathToFileURL(path.join(dir, 'frontend/src/lib/coach-decisions.js')));
+  assert.equal(typeof lib.decideProposal, 'function');
+  assert.equal(typeof lib.stampChange, 'function');
 });
