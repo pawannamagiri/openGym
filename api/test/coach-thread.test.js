@@ -123,6 +123,78 @@ test('the paired conversation keeps the plan and owns its history from setup thr
   assert.equal((await client('other-profile').request()).coach.chat.length, 0);
 });
 
+test('a debrief keeps the exact selected session, including IDs with the same long prefix', async () => {
+  const uid = 'mobile-debrief';
+  const { request, send, settle } = client(uid);
+  const s = sampleState({ coach: null });
+  const id = 'a'.repeat(127) + '1';
+  const older = { ...s.workouts[0], id, name: 'Earlier workout' };
+  s.workouts.push({ ...older, id: id.slice(0, 127) + '2', name: 'Newest workout' });
+  s.workouts[0] = older;
+  writeState(root, uid, s);
+  const ready = await send(await request(), 'settings', { settings });
+  assert.equal(ready.exactWorkoutDebrief, true);
+  await send(ready, 'debrief', { workoutId: id.slice(0, 40) }, 400);
+  await send(ready, 'debrief', { workoutId: id + 'x' }, 400);
+  await send(ready, 'debrief', { workoutId: id, text: 'Review earlier workout.' });
+  const selected = await settle();
+  assert.equal(selected.pending.kind, 'debrief');
+  assert.equal(selected.pending.workout.name, 'Earlier workout');
+  assert.equal(selected.pending.workout.id, id);
+  const kept = await send(selected, 'keep');
+  const changed = jobs.readState(uid);
+  changed.workouts.push(older);
+  writeState(root, uid, changed);
+  await send(kept, 'debrief', { workoutId: id }, 400);
+  changed.workouts.pop();
+  delete changed.workouts[0].d;
+  writeState(root, uid, changed);
+  await send(kept, 'debrief', { workoutId: id }, 400);
+});
+
+test('edited or removed workouts never fall back to a different session while queued', async () => {
+  const { adapterFor } = await import('../coach/adapters/index.js');
+  const adapter = adapterFor('fixture');
+  const original = adapter.invoke;
+  let release;
+  const held = new Promise(r => { release = r; });
+  const ids = ['debrief-running', 'debrief-control', 'debrief-edited', 'debrief-removed'];
+  let calls = 0;
+  adapter.invoke = async (...args) => {
+    calls++;
+    await held;
+    return original.apply(adapter, args);
+  };
+  try {
+    for (const uid of ids) {
+      const c = client(uid);
+      const s = sampleState({ coach: null });
+      s.workouts.push({ ...s.workouts[0], id: 'w2', name: 'Wrong workout' });
+      writeState(root, uid, s);
+      const ready = await c.send(await c.request(), 'settings', { settings });
+      await c.send(ready, 'debrief', { workoutId: 'w1' });
+    }
+    assert.equal(jobs.status(ids[2]).job.state, 'queued');
+    for (const uid of ids) {
+      const s = jobs.readState(uid);
+      if (uid === ids[3]) s.workouts.shift();
+      else s.workouts[uid === ids[1] ? 1 : 0].name = 'Edited elsewhere';
+      writeState(root, uid, s);
+    }
+    release();
+    const results = await Promise.all(ids.map(uid => client(uid).settle()));
+    assert.equal(results[1].pending.workout.name, 'Full body A');
+    for (const ix of [0, 2, 3]) {
+      assert.equal(results[ix].last.errorClass, 'changed');
+      assert.equal(results[ix].pending, null);
+    }
+    assert.equal(calls, 2);
+  } finally {
+    release();
+    adapter.invoke = original;
+  }
+});
+
 test('a draft dismissed by another device stays dismissed even if its revision finishes later', async () => {
   const uid = 'mobile-revise-late';
   const { request, send, settle } = client(uid);

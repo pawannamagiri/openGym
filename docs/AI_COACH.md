@@ -786,3 +786,16 @@ If the app closes while waiting, it can match the last failure or no-change resu
 message and acknowledge it with `outcome` without re-sending the prompt. Queued messages
 stop if the provider, endpoint or sharing choices change. A late revision cannot restore
 a draft that someone already dismissed or imported.
+
+Clients can check `exactWorkoutDebrief` before requesting a debrief of a saved session.
+Send the selected `workoutId` (up to 128 UTF-16 code units) with `action` set to
+`debrief`. The ID must identify one dated workout. The queue checks that workout again
+before contacting the provider and before publishing the result. A change or deletion
+requires a fresh review. Earlier sessions are matched by routine IDs where available,
+with name matching for older records. Stall counts stop at the selected session.
+
+The workout's `target` holds the starting prescription. Actual work comes from completed
+rows. Coach can compare individual rep and weight targets, alternating timed holds and
+varying intervals. Missing measurements and unsupported progression rules stay ungraded.
+The paired client can include a personal goal in a reviewed message. It needs no new
+server profile field.

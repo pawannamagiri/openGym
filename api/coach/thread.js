@@ -92,7 +92,9 @@ function promptFor(s, pending, body, max) {
   unchanged(!pending);
   if (action === 'plan') return { kind: 'create', intake: s.coach.profile };
   if (action === 'review') return { kind: 'review', note: msg || null };
-  check(action === 'debrief' && short(workoutId, 128) && workoutId && list(s.workouts).some(w => w?.id === workoutId));
+  check(action === 'debrief' && short(workoutId, 128) && workoutId);
+  const matching = list(s.workouts).filter(w => w?.id === workoutId);
+  check(matching.length === 1 && matching[0].d);
   return { kind: 'debrief', workoutId };
 }
 
@@ -116,7 +118,7 @@ function view(uid, s, cfg, lib) {
   const { profile, chat, log, cadence, share, web, cadenceFor } = c;
   return {
     version: 1, userID: uid, revision: s._rev || 0, writeID: s._wid || null,
-    disclosure: disclosure(cfg), maxMessageLen: cfg.maxMessageLen,
+    disclosure: disclosure(cfg), maxMessageLen: cfg.maxMessageLen, exactWorkoutDebrief: true,
     consent: lib.hasConsent(s), canUndo: lib.canRevert(s),
     webAvailable: !!(cfg.web && config.providerMeta(cfg).web), community: !!cfg.community,
     coach: {
@@ -186,7 +188,7 @@ function apply(uid, original, body, cfg, lib, write) {
     if (list(s.coach.chat).some(m => m?.pid === last.id)) return;
     const failed = last.outcome === 'failed';
     const fallback = last.errorClass === 'changed'
-      ? 'The proposal or sharing settings changed on another device. Review them before trying again.'
+      ? 'The workout, proposal or sharing settings changed. Review them before trying again.'
       : 'Coach could not finish that request. Please try again.';
     lib.appendChat(s, { role: 'coach', pid: last.id, kind: failed ? 'error' : 'nochange',
       text: failed ? last.message || fallback

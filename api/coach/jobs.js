@@ -219,6 +219,20 @@ function sharingTarget(s, cfg = cfgStore.load()) {
     !!(cfg.web && cfgStore.providerMeta(cfg).web && s.coach?.web), s.coach?.consent?.version]);
 }
 
+// A paired client confirms a particular saved session. The legacy web flow can
+// request the latest workout, so findWorkout's fallback cannot validate that choice.
+function selectedWorkout(s, id) {
+  if (!id || !Array.isArray(s?.workouts)) return null;
+  const found = s.workouts.filter(w => w?.id === id);
+  if (found.length !== 1 || !found[0].d) return null;
+  return crypto.createHash('sha256').update(JSON.stringify(found[0])).digest('hex');
+}
+
+function stillSelected(job, s) {
+  return !job.approved || job.kind !== 'debrief' ||
+    !!job.workoutSnapshot && job.workoutSnapshot === selectedWorkout(s, job.workoutId);
+}
+
 function stillRefining(job) {
   if (!job.refine || !job.proposalId) return true;
   const p = readUser(job.uid).pending;
@@ -270,7 +284,8 @@ export function enqueue(uid, opts, savePrompt = null) {
     readOnly, proposalId: readOnly || opts.refine ? opts.proposalId : null,
     approved: savePrompt ? sharingTarget(S) : null,
     trigger: opts.trigger || 'manual',                // 'manual' | 'scheduled'
-    workoutId: opts.workoutId ? String(opts.workoutId).slice(0, 40) : null,
+    workoutId: opts.workoutId ? String(opts.workoutId).slice(0, 128) : null,
+    workoutSnapshot: savePrompt && opts.kind === 'debrief' ? selectedWorkout(S, opts.workoutId) : null,
     intake: opts.intake || null,
     note: clampMessage(opts.note),
     refine: clampMessage(opts.refine),
@@ -388,7 +403,7 @@ async function execute(job) {
   if (!cfgStore.isEnabled()) return finish(job, { outcome: 'failed', errorClass: 'off' });
 
   const cfg = cfgStore.load();
-  if ((job.approved && job.approved !== sharingTarget(S, cfg)) || !stillRefining(job)) {
+  if ((job.approved && job.approved !== sharingTarget(S, cfg)) || !stillRefining(job) || !stillSelected(job, S)) {
     return finish(job, { outcome: 'failed', errorClass: 'changed' });
   }
   const adapter = adapterFor(cfg.provider);
@@ -466,7 +481,9 @@ async function execute(job) {
     }
     // The website can settle a draft while its revision is being generated.
     // Do not resurrect it or replace whatever the other device now shows.
-    if (!stillRefining(job)) return finish(job, { outcome: 'failed', errorClass: 'changed' });
+    if (!stillRefining(job) || (job.workoutSnapshot && !stillSelected(job, readState(job.uid)))) {
+      return finish(job, { outcome: 'failed', errorClass: 'changed' });
+    }
     if (attempt.nochange) {
       return finish(job, { outcome: 'nochange', pending: null, detail: null, reading: attempt.reading });
     }

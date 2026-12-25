@@ -179,38 +179,51 @@ export const isWarmupSet = s => {
   if (ph) return ph === 'warmup' || ph === 'warm-up' || ph === 'warm_up';
   return s?.warmup === true;
 };
-function readSession(entry, fallback) {
-  const target = (entry && entry.target) || fallback || {};
-  const ex = LIB_BY_ID.get(entry?.id);
-  const mode = modeOf(target, ex);
-  const bw = isBw(target, ex);
-  const logged = ((entry && entry.sets) || []).filter(s => !isWarmupSet(s));
-  // Triple progression's per-set aims (frontend readSession): only on the session's own target.
-  const rowGoals = mode === 'reps' && entry && entry.target && Array.isArray(target.rowReps) && target.rowReps.length
-    ? target.rowReps.map(r => Math.max(0, Number(r) || 0)) : null;
-  const planned = rowGoals ? rowGoals.length : (target.sets || logged.length);
-  const enough = logged.length >= planned;
-  // Only the sets the plan asked for decide whether the session was hit, exactly as
-  // frontend/src/lib/progression.js readSession has done since issue #233. This copy graded
-  // every logged set, so a fourth set taken short of the goal on a clean 3x10 was a hit in the
-  // app and a miss here — and stallCount, reading only this copy, reported a stall the athlete
-  // never had. `count` below stays the real total: extra sets are exactly how bodyweight work
-  // is meant to grow (#33), they just do not decide whether the prescription was met.
-  // Only a plan the session itself carried may decide where that line falls, as on the
-  // frontend: a Hevy or CSV import has no target of its own, and slicing it to the `fallback`
-  // config's set count would grade the warm-up end of a session nobody planned that way.
-  const sets = entry && entry.target ? logged.slice(0, Math.max(1, planned)) : logged;
-  if (mode === 'time') {
-    const goal = target.sec || 0;
-    const held = sets.map(s => (s.done ? (s.sec || 0) : 0));
-    return { mode, bw, goal, ok: goal > 0 && enough && held.length > 0 && held.every(h => h >= goal) };
+// Only timed holds double their row count. Unilateral reps are the total of the two
+// sides on a single row (history/build-sets.ts).
+const pairedHold = target => target.mode === 'time' && target.side === true;
+const plannedRows = target => Number(target.sets) * (pairedHold(target) ? 2 : 1);
+
+function readSession(entry, fallback, unit) {
+  // Preserve the web fallback for old imports. A mode-only target from a free workout
+  // explicitly carries no prescription, even when this exercise also occurs in a routine.
+  const imported = !Object.hasOwn(entry, 'target');
+  const raw = imported ? fallback : entry.target;
+  const target = targetOf(entry, unit, raw);
+  if (!target || target.mode === 'distance' || target.mode === 'cardio') return null;
+  // These apply separate progression rules and cannot be graded as straight sets.
+  if (raw.intensifier?.type === 'restpause' || num(raw.backoffPct) > 0 || num(raw.backoffStep) > 0 ||
+      target.rowReps?.includes('max')) return null;
+  const logged = setsOf(entry).filter(s => !isWarmupSet(s));
+  const planned = plannedRows(target);
+  // A bonus set never decides the result (#233). An import has no stamp saying where
+  // bonus work began, so read all its rows just as the frontend does.
+  const sets = (imported ? logged : logged.slice(0, planned)).map(cleanSet);
+  if (!sets.some(s => s.done === true)) return null;
+  const timed = target.mode === 'time';
+  const measure = timed ? 'sec' : 'r';
+  const checkLoads = num(raw.tm) > 0 && target.rowWeights && LIB_BY_ID.get(entry.id)?.eq !== 'assisted';
+  let ok = sets.length >= planned;
+  for (const [i, s] of sets.entries()) {
+    const aim = timed ? target.rows?.[i]?.sec ?? target.sec : target.rowReps?.[i] ?? target.reps;
+    if (!(aim > 0)) return null;
+    if (s.done === false) { ok = false; continue; }
+    // A missing measurement is unknown. An explicitly logged zero or a skipped
+    // prescribed set is an observed miss.
+    if (s.done !== true || s[measure] === undefined || s[measure] < 0) return null;
+    if (Number(s[measure]) < Number(aim)) ok = false;
+    if (pairedHold(target)) {
+      if (s.side !== 'L' && s.side !== 'R') return null;
+      // A uniform hold may start on either side. Different left/right goals
+      // must stay attached to the side that was prescribed.
+      if (target.rows ? s.side !== target.rows[i]?.side : i % 2 && s.side === sets[i - 1].side) ok = false;
+    }
+    if (checkLoads && target.rowWeights[i] > 0) {
+      if (s.w === undefined) return null;
+      if (s.w < target.rowWeights[i] - 0.05) ok = false;
+    }
   }
-  const goal = rowGoals ? Math.max(...rowGoals) : (target.reps || 0);
-  const reps = sets.map(s => (s.done ? (s.r || 0) : 0));
-  // Set count is the dimension bodyweight work grows once reps hit their ceiling (upstream
-  // #33), so it travels alongside the reps rather than being inferred from them downstream.
-  const done = logged.filter(s => s.done).length;
-  return { mode, bw, goal, count: done, ok: goal > 0 && enough && reps.length > 0 && reps.every((r, k) => r >= (rowGoals ? rowGoals[k] ?? goal : goal)) };
+  return { ok };
 }
 /** Consecutive misses counting back from the most recent session. */
 export function stallCount(sessions) {
@@ -223,10 +236,11 @@ export function stallCount(sessions) {
 function cleanEx(e, custom) {
   const catalogue = exOf(e.id, custom);
   const o = { id: ident(e.id), name: nameOf(e.id, custom), sets: num(e.sets) };
-  const mode = modeOf(e, catalogue);
+  const mode = e.mode === 'distance' ? 'distance' : modeOf(e, catalogue);
   o.mode = mode;
   const put = (k, v) => { if (num(v) !== undefined) o[k] = v; };
-  if (mode === 'cardio') { put('min', e.min); put('speed', e.speed); }
+  if (mode === 'cardio') { put('min', e.min); put('speed', e.speed); put('km', e.km); }
+  else if (mode === 'distance') { put('m', e.m); if (e.weight) put('weight', e.weight); }
   else if (mode === 'time') { put('sec', e.sec); if (e.weight) put('weight', e.weight); }
   else { put('reps', e.reps); if (e.weight) put('weight', e.weight); }
   if (policy(e.prog)) o.prog = e.prog;
@@ -412,10 +426,12 @@ function aggregates(S, workouts, custom = customOf(S)) {
   const byEx = new Map();
   const planCfg = new Map();
   (S.routines || []).forEach(r => (r.ex || []).forEach(e => planCfg.set(e.id, e)));
-  (S.workouts || []).forEach(w => (w.entries || []).forEach(en => {
-    if (!en.sets?.some(s => s.done)) return;
+  (S.workouts || []).forEach(w => entriesOf(w).forEach(en => {
+    if (w.excludeFromProgression === true || en.noProg === true) return;
+    const session = readSession(en, planCfg.get(en.id), S.unit);
+    if (!session) return;
     if (!byEx.has(en.id)) byEx.set(en.id, []);
-    byEx.get(en.id).push(readSession(en, planCfg.get(en.id)));
+    byEx.get(en.id).push(session);
   }));
   const exercises = [];
   for (const [id, sessions] of byEx) {
@@ -436,10 +452,11 @@ function aggregates(S, workouts, custom = customOf(S)) {
   // read through to Object.prototype and count a string instead of the sets.
   const hit = new Map();
   workouts.forEach(w => (w.entries || []).forEach(en => {
-    const work = (en.sets || []).filter(s => s.done && !isWarmupSet(s));
+    const work = setsOf(en).filter(s => s.done === true && !isWarmupSet(s));
     if (!work.length) return;
     const bp = bpOf(en.id, custom);
-    if (bp) hit.set(bp, (hit.get(bp) || 0) + work.length);
+    const sets = en.target && pairedHold(en.target) ? Math.ceil(work.length / 2) : work.length;
+    if (bp) hit.set(bp, (hit.get(bp) || 0) + sets);
   }));
 
   const durations = workouts.map(w => (w.end && w.start ? Math.round((w.end - w.start) / 60000) : null)).filter(Boolean);
@@ -478,28 +495,134 @@ export const ASK_LIBRARY = 90;
 
 // A set taken to failure (the app's "F", `failure: true`) is RIR 0 when nothing was rated.
 const fmtSet = s => {
+  if (s.sides) {
+    const left = fmtSet(s.sides.L), right = fmtSet(s.sides.R);
+    if (left && right) return 'L ' + left + ' · R ' + right;
+  }
   const eff = s.rir != null ? '@RIR' + s.rir : s.rpe != null ? '@RPE' + s.rpe : s.failure === true && !isWarmupSet(s) ? '@failure' : '';
-  if (s.sec != null) return s.sec + 's' + eff;
-  if (s.min != null) return s.min + 'min' + (s.speed != null ? '/' + s.speed : '') + eff;
-  return (s.w != null ? s.w + 'x' : '') + (s.r != null ? s.r : '?') + eff;
+  const load = s.w > 0 ? s.w + 'x' : '';
+  if (s.sec != null) return (s.side ? s.side + ' ' : '') + load + s.sec + 's' + eff;
+  if (s.m != null) return load + s.m + 'm' + eff;
+  if (s.min != null) return s.min + 'min' + (s.speed != null ? '/' + s.speed : '') + (s.km != null ? ' ' + s.km + 'km' : '') + eff;
+  if (s.km != null) return s.km + 'km' + eff;
+  return s.r != null ? (s.w != null ? s.w + 'x' : '') + s.r + eff : undefined;
 };
 
-/** One logged set, its numbers only. */
-function cleanSet(s) {
-  const o = { done: !!s.done };
+/** A web unilateral set can carry different weights and effort on its two sides. */
+function cleanSide(s) {
+  const o = {};
+  if (typeof s.done === 'boolean') o.done = s.done;
   if (isWarmupSet(s)) o.warmup = true;
   else if (s.failure === true) o.failure = true;
-  for (const k of ['w', 'r', 'sec', 'min', 'speed', 'rir', 'rpe']) if (num(s[k]) !== undefined) o[k] = s[k];
+  for (const k of ['w', 'r', 'rir', 'rpe']) if (num(s[k]) !== undefined) o[k] = s[k];
+  return o;
+}
+function cleanSet(s) {
+  const o = cleanSide(s);
+  for (const k of ['sec', 'm', 'min', 'speed', 'km']) if (num(s[k]) !== undefined) o[k] = s[k];
+  if (s.side === 'L' || s.side === 'R') o.side = s.side;
+  if (s.sides?.L && s.sides?.R) {
+    o.sides = { L: cleanSide(s.sides.L), R: cleanSide(s.sides.R) };
+    o.done = o.sides.L.done === true && o.sides.R.done === true;
+  }
   return o;
 }
 const entriesOf = w => list(w.entries).filter(en => en && typeof en === 'object');
 const setsOf = en => list(en.sets).filter(s => s && typeof s === 'object');
-const targetOf = en => (en.target && typeof en.target === 'object'
-  ? { sets: num(en.target.sets), reps: num(en.target.reps), sec: num(en.target.sec), weight: num(en.target.weight) }
-  : null);
+
+// Strideform's v1 supplement records varying time, distance and cardio intervals.
+// Only trust it while the profile unit and the prescription it was attached to
+// still match. The base and the raw rows never go into a prompt.
+function intervalRows(t, unit, count) {
+  const saved = t.strideformSets;
+  const base = saved?.base;
+  if (saved?.v !== 1 || !['kg', 'lb'].includes(saved.unit) || saved.unit !== (unit ?? 'kg') || !base || typeof base !== 'object' ||
+      !Array.isArray(saved.rows) || saved.rows.length !== count) return null;
+  // A workout supplement has no warm-ups or pyramids. If the web editor added
+  // any of these plan fields afterwards, the old interval list no longer applies.
+  if (['reps', 'pyramid', 'pyramidWeight', 'warmup', 'warmupRows', 'warmupSets'].some(k => Object.hasOwn(t, k))) return null;
+  const keys = ['id', 'mode', 'sets', 'weight', 'sec', 'm', 'min', 'speed', 'km'];
+  if (pairedHold(t)) keys.push('side');
+  if (Object.keys(base).some(k => !keys.includes(k)) || keys.some(k => t[k] !== base[k])) return null;
+  const primary = t.mode === 'time' ? 'sec' : t.mode === 'distance' ? 'm' : 'min';
+  const fields = t.mode === 'cardio' ? ['min', 'speed', 'km'] : [primary, 'w'];
+  const rows = [];
+  for (const r of saved.rows) {
+    if (!r || Object.hasOwn(r, 'done') || isWarmupSet(r) || !(num(r[primary]) > 0)) return null;
+    const row = {};
+    for (const k of fields) {
+      if (r[k] == null) continue;
+      if (num(r[k]) === undefined || r[k] < 0) return null;
+      row[k] = r[k];
+    }
+    if (pairedHold(t)) {
+      if (r.side !== (rows.length % 2 ? 'R' : 'L')) return null;
+      row.side = r.side;
+    } else if (r.side != null) return null;
+    rows.push(row);
+  }
+  return rows;
+}
+
+/** A partial or stale row array must never turn into a uniform goal. */
+function targetOf(en, unit, t = en.target) {
+  if (!t || typeof t !== 'object' || (t.id != null && t.id !== en.id)) return null;
+  const mode = t.mode ?? (t.sec != null ? 'time' : t.m != null ? 'distance' :
+    t.min != null || t.speed != null ? 'cardio' : modeOf(t, LIB_BY_ID.get(en.id)));
+  if (!['time', 'distance', 'cardio', 'reps'].includes(mode) || (t.side != null && typeof t.side !== 'boolean')) return null;
+  const o = { sets: num(t.sets), reps: undefined, sec: undefined, weight: num(t.weight) };
+  if (t.mode != null || mode !== 'reps') o.mode = mode;
+  if (t.side === true) o.side = true;
+  const n = plannedRows(o);
+  if (!Number.isInteger(Number(o.sets)) || n < 1 || n > MAX_SETS_PER_ENTRY ||
+      (t.weight != null && !(o.weight >= 0))) return null;
+  if (pairedHold(o)) o.plannedRows = n;
+  if (t.strideformSets != null) {
+    if (!t.mode || mode === 'reps') return null;
+    const rows = intervalRows(t, unit, n);
+    if (!rows) return null;
+    o.rows = rows;
+    return o;
+  }
+  if (mode === 'reps') {
+    for (const key of ['rowReps', 'rowWeights', 'pyramid', 'pyramidWeight']) {
+      if (t[key] != null && (!Array.isArray(t[key]) || (t[key].length && t[key].length !== n))) return null;
+    }
+    const reps = t.rowReps?.length ? t.rowReps : t.pyramid;
+    if (reps?.length) {
+      if (reps.some(r => !(r === 'max' && reps === t.pyramid) &&
+        !(num(r) > 0 && Number.isInteger(Number(r))))) return null;
+      o.rowReps = reps.slice();
+    } else if (num(t.reps) > 0 && Number.isInteger(Number(t.reps))) o.reps = t.reps;
+    const weights = t.rowWeights?.length ? t.rowWeights : t.pyramidWeight;
+    if (weights?.length) {
+      if (weights.some(w => !(num(w) >= 0))) return null;
+      // A pyramid pin of zero leaves the load open. A zero rowWeight is explicit.
+      o.rowWeights = weights.map(w => weights === t.pyramidWeight && Number(w) === 0 ? null : w);
+      delete o.weight;
+    }
+  }
+  if (mode === 'time' && num(t.sec) > 0) o.sec = t.sec;
+  if (mode === 'distance' && num(t.m) > 0) o.m = t.m;
+  if (mode === 'cardio') {
+    for (const k of ['min', 'speed', 'km']) if (num(t[k]) >= 0) o[k] = t[k];
+  }
+  return o;
+}
+
+function compactTarget(t) {
+  if (!t) return undefined;
+  const rowAt = i => t.rows?.[i] ?? { w: t.rowWeights ? t.rowWeights[i] : t.weight, r: t.rowReps?.[i] ?? t.reps,
+    sec: t.sec, m: t.m, min: t.min, speed: t.speed, km: t.km };
+  if (!t.rows && !t.rowReps && !t.rowWeights) return fmtSet(rowAt(0));
+  // Keep older sessions compact even when every interval was different.
+  const n = plannedRows(t);
+  const short = Array.from({ length: Math.min(n, 4) }, (_, i) => fmtSet(rowAt(i)));
+  return short.every(Boolean) ? short.join(' · ') + (n > 4 ? ' …' : '') : undefined;
+}
 
 /** One older workout as a summary: what was done, the top set, whether targets were hit. */
-function compactWorkout(w, custom) {
+function compactWorkout(w, custom, unit) {
   return {
     d: day(w.d),
     name: word(w.name, NAME_MAX),
@@ -509,16 +632,20 @@ function compactWorkout(w, custom) {
     entries: entriesOf(w).map(en => {
       const sets = setsOf(en).filter(s => !isWarmupSet(s)).map(cleanSet);
       const done = sets.filter(s => s.done);
+      const score = s => (s.w || 1) * (s.r || 0) + Number(s.sec || s.m || s.km || s.min || 0);
       let top = null;
       done.forEach(s => {
-        if (!top || (s.w || 0) * (s.r || 0) + (s.sec || 0) > (top.w || 0) * (top.r || 0) + (top.sec || 0)) top = s;
+        if (fmtSet(s) && (!top || score(s) > score(top))) top = s;
       });
-      const target = targetOf(en);
+      const target = targetOf(en, unit);
+      const summary = compactTarget(target);
       return {
         id: ident(en.id),
         name: nameOf(en.id, custom),
         done: done.length + '/' + sets.length,
-        ...(target ? { target: fmtSet({ w: target.weight, r: target.reps, sec: target.sec }) } : {}),
+        ...(target && (pairedHold(target) || plannedRows(target) !== sets.length) ? { plannedRows: plannedRows(target) } : {}),
+        ...(target?.side ? { side: true } : {}),
+        ...(summary ? { target: summary } : {}),
         ...(top ? { top: fmtSet(top) } : {})
       };
     })
@@ -526,7 +653,7 @@ function compactWorkout(w, custom) {
 }
 
 /** One workout, reduced to what a coach reads. */
-function cleanWorkout(w, custom) {
+function cleanWorkout(w, custom, unit) {
   return {
     d: day(w.d),
     name: word(w.name, NAME_MAX),
@@ -537,7 +664,7 @@ function cleanWorkout(w, custom) {
     entries: entriesOf(w).map(en => ({
       id: ident(en.id),
       name: nameOf(en.id, custom),
-      target: targetOf(en),
+      target: targetOf(en, unit),
       // A set's own note rides along like the workout's note above (the app's set menu → Note).
       sets: setsOf(en).slice(0, MAX_SETS_PER_ENTRY).map(s => {
         const o = cleanSet(s);
@@ -555,10 +682,10 @@ const MAX_SETS_PER_ENTRY = 30;
 const MAX_ENTRIES_TODAY = 40;
 
 /** The session running on the phone as the question is asked, bounded like a logged one. */
-function cleanToday(a, custom) {
+function cleanToday(a, custom, unit) {
   if (!a || typeof a !== 'object' || !Array.isArray(a.entries)) return null;
   const w = { ...a, entries: a.entries.filter(en => en && typeof en === 'object').slice(0, MAX_ENTRIES_TODAY), end: null };
-  const out = cleanWorkout(w, custom);
+  const out = cleanWorkout(w, custom, unit);
   out.minutes = num(a.minutes) ?? null;
   return out;
 }
@@ -596,6 +723,24 @@ function cleanCohort(c) {
 export function findWorkout(S, workoutId) {
   const all = (S.workouts || []).filter(w => w && w.d);
   return (workoutId && all.find(w => w.id === workoutId)) || all[all.length - 1] || null;
+}
+
+// Backfilled and offline workouts can be appended out of order. A historical
+// debrief must not attribute tomorrow's missed target to the selected session.
+function throughWorkout(S, selected) {
+  if (!day(selected.d)) return [selected];
+  const dated = S.workouts.filter(w => day(w?.d)).sort((a, b) => {
+    const dateOrder = day(a.d).localeCompare(day(b.d));
+    return dateOrder || (Number(num(a.start)) || 0) - (Number(num(b.start)) || 0);
+  });
+  return dated.slice(0, dated.indexOf(selected) + 1);
+}
+
+function sameRoutine(a, b) {
+  const ids = w => list(w.routineIds).length ? w.routineIds : (w.routineId ? [w.routineId] : []);
+  const left = ids(a), right = ids(b);
+  if (!left.length || !right.length) return !!a.name && a.name === b.name;
+  return left.length === right.length && left.every((id, i) => id === right[i]);
 }
 /** The little a debrief's card needs to name the session: id, date, name and four numbers. */
 export function workoutMeta(S, workoutId) {
@@ -715,13 +860,12 @@ export function build(S, opts = {}) {
     // nothing and names nothing new.
     const w = findWorkout(S, opts.workoutId);
     if (w) {
-      const all = (S.workouts || []).filter(x => x && x.d);
-      const idx = all.indexOf(w);
-      const previous = all.slice(0, idx).filter(x => x.name && x.name === w.name).slice(-3);
-      p.session = { id: ident(w.id) || null, ...cleanWorkout(w, custom) };
-      p.previous = previous.map(x => cleanWorkout(x, custom));
+      const through = throughWorkout(S, w);
+      const previous = through.slice(0, -1).filter(x => sameRoutine(x, w)).slice(-3);
+      p.session = { id: ident(w.id) || null, ...cleanWorkout(w, custom, S.unit) };
+      p.previous = previous.map(x => cleanWorkout(x, custom, S.unit));
       const inSession = new Set(entriesOf(w).map(en => ident(en.id)));
-      const agg = aggregates(S, [w], custom);
+      const agg = aggregates({ ...S, workouts: through }, [w], custom);
       p.aggregates = { ...agg, exercises: agg.exercises.filter(e => inSession.has(e.id)) };
       // The four weeks before the session. A session whose date does not parse has no "before",
       // and used to throw here instead.
@@ -744,10 +888,10 @@ export function build(S, opts = {}) {
     p.window = {
       from: day(workouts[0]?.d),
       to: day(workouts[workouts.length - 1]?.d),
-      workouts: workouts.map((w, i) => (i >= detailFrom ? cleanWorkout(w, custom) : compactWorkout(w, custom)))
+      workouts: workouts.map((w, i) => (i >= detailFrom ? cleanWorkout(w, custom, S.unit) : compactWorkout(w, custom, S.unit)))
     };
     p.aggregates = aggregates(S, workouts, custom);
-    const today = cleanToday(opts.today, custom);
+    const today = cleanToday(opts.today, custom, S.unit);
     if (today) p.today = today;
     // Four weeks of weigh-ins, typed in or synced from Apple Health / Health Connect (they land in
     // the same S.bodyweight). Without them "what do I weigh?" got "I don't know your weight" while
@@ -769,7 +913,7 @@ export function build(S, opts = {}) {
     // can name exactly which one), the last few sessions for the usual loads, and candidates
     // like the exercise asked about (same muscle first) to swap to. The server never holds the
     // running session; the phone sends it, bounded here like a logged one.
-    const today = cleanToday(opts.today, custom);
+    const today = cleanToday(opts.today, custom, S.unit);
     if (today) today.entries = today.entries.map((en, i) => ({ i, ...en }));
     p.today = today;
     const at = Number.isInteger(opts.focus?.entry) ? opts.focus.entry : -1;
@@ -780,7 +924,7 @@ export function build(S, opts = {}) {
     } : null;
     if (opts.note) p.userNote = String(opts.note).slice(0, MAX_NOTE_CHARS);
     const recent = (S.workouts || []).filter(w => w && w.d).slice(-ADAPT_RECENT);
-    p.window = { workouts: recent.map(x => compactWorkout(x, custom)) };
+    p.window = { workouts: recent.map(x => compactWorkout(x, custom, S.unit)) };
     p.library = swapSlice(S, p.coachProfile?.equipment?.length ? p.coachProfile.equipment : (p.gym?.equipment || []), entry?.id, {
       keep: (today?.entries || []).map(en => en.id), max: 36
     });
@@ -790,7 +934,7 @@ export function build(S, opts = {}) {
     p.window = {
       from: day(workouts[0]?.d),
       to: day(workouts[workouts.length - 1]?.d),
-      workouts: workouts.map((w, i) => (i >= detailFrom ? cleanWorkout(w, custom) : compactWorkout(w, custom)))
+      workouts: workouts.map((w, i) => (i >= detailFrom ? cleanWorkout(w, custom, S.unit) : compactWorkout(w, custom, S.unit)))
     };
     p.aggregates = aggregates(S, workouts, custom);
     p.bodyweight = { goal: num(S.targetW) ?? null, ...dailyOf(S), series: weighIns(S, p.window.from, null) };

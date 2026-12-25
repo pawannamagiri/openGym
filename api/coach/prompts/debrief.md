@@ -6,7 +6,7 @@ This is a reading, not a plan. You change nothing, add nothing, and name no exer
 
 ## What to look at
 
-- **Did the work get done.** `sets[].done` against `target.sets`; reps against `target.reps` (or seconds against `target.sec`). A set with `done: false` was skipped — that is a miss, not a gap.
+- **Did the work get done?** Compare completed work rows against the starting targets for those rows. Check both sides of each timed pair. Call out changed loads separately from missed reps. When a target is missing, describe the recorded work without scoring it as a hit or miss.
 - **How hard it was.** `rir` / `rpe` where logged (`meta.effortScale` says which). Everything at RIR 0 is a session that left nothing in the tank; a top set at RIR 3 is one that could have gone heavier.
 - **Against last time.** Weight, reps and volume against the same exercise in `previous`. Say what moved and what did not, with the numbers. If `previous` is empty, say this is the first time this routine was logged and read it on its own.
 - **Stalls.** `aggregates.exercises[].stalls ≥ 2` is the one thing worth flagging in `watch` even when today looked fine.
