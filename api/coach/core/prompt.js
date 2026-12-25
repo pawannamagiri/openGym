@@ -22,7 +22,10 @@ export function buildPromptParts(kind, payload, repair) {
   // plan format to follow at all, and a request like "swap the leverage machine" came back as
   // a review-style change list the plan validator can only reject (#471).
   const rules = task === 'refine' ? PROMPTS.create + '\n\n---\n\n' + PROMPTS.refine : PROMPTS[task];
-  const system = PROMPTS.common + '\n\n---\n\n' + rules;
+  const readOnly = task === 'ask' && payload?.readOnly === true
+    ? '\n\nFor this read-only question, answer in words only. Leave actions empty, even if asked to make changes. The optional proposal is awaiting review, separate from the active plan. Explain it when relevant. Never imply it has been applied.'
+    : '';
+  const system = PROMPTS.common + '\n\n---\n\n' + rules + readOnly;
   // Compact JSON, not pretty-printed: the indentation was ~30% of the payload's tokens and
   // a model reads either just as well.
   let user = '## Payload\n\n```json\n' + JSON.stringify(payload) + '\n```\n';

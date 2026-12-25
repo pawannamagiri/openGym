@@ -159,6 +159,61 @@ test('an overloaded provider is retried and the job still succeeds', async () =>
   assert.equal(rec.history.at(-1).outcome, 'nochange');
 });
 
+test('a read-only question explains the exact pending plan without replacing or resolving it', async () => {
+  cfg.save({ provider: 'fixture', enabled: true });
+  writeState(DIR, admin.id, sampleState());
+  jobs.enqueue(admin.id, { kind: 'create' });
+  const { pending: plan } = await settle(admin.id);
+  assert.equal(plan.kind, 'create');
+  answerWith = REVIEW_NOCHANGE;
+  await runReview('openai', 'sk-oa-questions', 'u-configure');
+  const status = await call('GET /api/coach/status');
+  assert.equal(status.body.readOnlyQuestions, true);
+  const route = 'POST /api/coach/question';
+  const text = 'Why these exercises?';
+  const anonymous = fakeRes();
+  await routes[route](fakeReq({ text }, null), anonymous);
+  assert.equal(anonymous.status, 401);
+  seen.length = 0;
+  const before = jobs.capState(admin.id);
+  assert.equal((await call(route, { text, proposalId: '' })).status, 400);
+  for (const proposalId of [undefined, 'eeeeeeeeeeeeeeee']) {
+    const refusal = await call(route, { text, proposalId });
+    assert.equal(refusal.status, 409);
+    assert.equal(refusal.body.code, 'changed');
+  }
+  assert.deepEqual(jobs.capState(admin.id), before);
+  assert.deepEqual(seen, []);
+
+  // Even a provider that ignores the instructions cannot turn the reply into a new plan.
+  answerWith = { coach_contract: 1, answer: 'Here is the reason.', actions: [
+    { type: 'routine', name: 'Replacement', items: [{ id: '0001' }] }
+  ] };
+  const ask = await call(route, { text, proposalId: plan.id, lang: 'en', vitals: { steps: 999999 } });
+  assert.equal(ask.status, 202);
+  const { pending: answer } = await settle(admin.id);
+  assert.equal(answer.id, ask.body.job.id);
+  assert.equal(answer.kind, 'ask');
+  assert.equal(answer.answer, answerWith.answer);
+  assert.equal(answer.actions, undefined);
+  assert.deepEqual(answer.prev, plan);
+  const [system, user] = seen[0].body.messages;
+  assert.match(system.content, /read-only question/);
+  assert.ok(user.content.includes(JSON.stringify({ kind: 'create', bundle: plan.bundle })));
+  assert.ok(!user.content.includes(plan.id));
+  assert.ok(!user.content.includes('999999'));
+  assert.equal((await call(route, { text, proposalId: answer.id })).status, 409);
+  await call('POST /api/coach/pending/resolve', { id: answer.id });
+  assert.deepEqual(jobs.status(admin.id).pending, plan);
+  jobs.resolvePending(admin.id, { id: plan.id, dismissed: true });
+  assert.equal((await call(route, { text, proposalId: plan.id })).status, 409);
+  assert.equal((await call(route, { text })).status, 202);
+  const next = await settle(admin.id);
+  assert.equal(next.pending.kind, 'ask');
+  assert.equal(next.pending.prev, null);
+  jobs.resolvePending(admin.id, { id: next.pending.id });
+});
+
 test('a question asked in the chat comes back as an answer, not a plan (#660)', async () => {
   answerWith = REVIEW_CHANGE;
   await runReview('openai', 'sk-oa-ask', 'u-ask');

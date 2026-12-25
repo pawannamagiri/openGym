@@ -20,6 +20,7 @@ import { validateBaseUrl, validateHeaders, baseUrlFor } from './core/providers.j
 const USER_ERROR = {
   off: 'the Coach is not set up on this instance',
   busy: 'the Coach is already thinking about your training',
+  changed: 'the item waiting for review changed. Check the Coach again',
   cap: 'the Coach is taking a rest day, try again tomorrow',
   consent: 'the Coach needs your go-ahead first',
   // Verbatim, because it tells the user the one thing that resolves it and names who resolves
@@ -28,7 +29,7 @@ const USER_ERROR = {
   unprivileged: 'the Coach is switched off on this instance for safety reasons'
 };
 const hostOf = url => { try { return url ? new URL(url).host : null; } catch { return null; } };
-const HTTP_FOR = { off: 503, busy: 409, cap: 429, consent: 403, shared: 409, unprivileged: 503 };
+const HTTP_FOR = { off: 503, busy: 409, changed: 409, cap: 429, consent: 403, shared: 409, unprivileged: 503 };
 
 // The one Sign in with ChatGPT in flight (admin only, ten-minute window: chatgpt-plan.js).
 let chatgptPending = null;
@@ -73,7 +74,7 @@ export function coachRoutes({ json, readBody, readSession, requireAdmin }) {
       const user = guard(req, res); if (!user) return;
       // The chat composer's maxLength rides on this poll rather than a one-off fetch, so an
       // admin raising or lowering the limit reaches an open chat within one poll cycle.
-      json(res, 200, { ...jobs.status(user.id), maxMessageLen: cfgStore.load().maxMessageLen });
+      json(res, 200, { ...jobs.status(user.id), maxMessageLen: cfgStore.load().maxMessageLen, readOnlyQuestions: true });
     },
 
     'POST /api/coach/plan': async (req, res) => {
@@ -117,7 +118,24 @@ export function coachRoutes({ json, readBody, readSession, requireAdmin }) {
       } catch (e) { failEnqueue(res, e); }
     },
 
-    // A question in the chat. Answered in words; nothing to apply. The running session rides
+    // Unlike the web chat, a read-only question never refines or replaces a proposal.
+    // A distinct route makes older servers fail closed instead of ignoring the precondition.
+    'POST /api/coach/question': async (req, res) => {
+      const user = guard(req, res); if (!user) return;
+      const body = await readBody(req);
+      const text = typeof body.text === 'string' ? body.text.trim() : '';
+      if (!text || (body.proposalId != null && (typeof body.proposalId !== 'string' || !/^[0-9a-f]{16}$/.test(body.proposalId)))) {
+        return json(res, 400, { error: 'invalid question or proposal', code: 'invalid' });
+      }
+      try {
+        const job = jobs.enqueue(user.id, {
+          kind: 'ask', note: text, lang: body.lang, readOnly: true, proposalId: body.proposalId ?? null
+        });
+        json(res, 202, { job });
+      } catch (e) { failEnqueue(res, e); }
+    },
+
+    // Web chat questions can also produce new proposals. The running session rides
     // along when there is one, since the server never holds it.
     'POST /api/coach/ask': async (req, res) => {
       const user = guard(req, res); if (!user) return;

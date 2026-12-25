@@ -584,6 +584,20 @@ since — you edited it on another device, or changed by hand the exact thing a 
 about — that change is shown greyed out with the reason, and cannot be applied. Silently
 overwriting an edit you made yourself would be the worse failure.
 
+### Asking about a proposal from a paired app
+
+When `GET /api/coach/status` returns `readOnlyQuestions: true`, a paired client can use
+`POST /api/coach/question` for a text reply. Send `text`, the app language in `lang` and, if
+reviewing a proposed plan, review or debrief, its exact `proposalId`. Omit the ID only when
+nothing is waiting. A mismatched ID, unread answer or active workout suggestion returns
+409 with `changed`. Refresh the status and ask the person to review again before sending.
+
+The provider receives the normal question context plus the selected plan bundle, review
+summary and changes, or debrief summary. The client should disclose this before submission.
+The server ignores proposed actions on this route. Poll the returned job as usual. Marking
+the answer read with its own ID restores the still-valid proposal. It never accepts, discards
+or revises the proposal. The web chat's existing plan revision flow is unchanged.
+
 ## Isolation
 
 This section is about the two providers that run a runtime inside the container. The HTTPS

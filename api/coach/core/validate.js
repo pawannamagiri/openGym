@@ -880,6 +880,9 @@ export function validateAsk(data, payload = null, ctx = {}) {
   if (!isStr(data.answer) || !data.answer.trim()) errors.push('answer is required — reply to the question in plain text');
   if (errors.length) return fail(errors);
   const answer = clampText(data.answer.trim(), MAX_ANSWER_CHARS);
+  // A read-only answer must always remain an ask, even if a provider returns
+  // actions. This lets jobs.js keep the original proposal under the reply.
+  if (payload?.readOnly === true) return { ok: true, proposal: { answer } };
   // coach-146: actions (core/ask-actions.js). A plan-shaped one turns the answer into the
   // proposal it is (a created plan or a review), checked by those validators.
   const sorted = payload ? sortActions(data, payload, answer, ctx) : { ok: true, kind: 'ask', actions: [] };

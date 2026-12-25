@@ -197,6 +197,19 @@ export function clampMessage(text) {
   return String(text).slice(0, max);
 }
 
+// The client approves a specific proposal or the absence of one. Never include the
+// rest of the queue record (IDs, previous replies, timestamps) in a provider request.
+function questionContext(uid, id) {
+  const p = readUser(uid).pending;
+  if (!p && id === null) return null;
+  if (p && id && p.id === id && (!p.expiresAt || p.expiresAt > Date.now())) {
+    if (p.kind === 'create' && p.bundle) return { kind: p.kind, bundle: p.bundle };
+    if (p.kind === 'review' && Array.isArray(p.changes)) return { kind: p.kind, summary: p.summary, changes: p.changes };
+    if (p.kind === 'debrief' && p.summary) return { kind: p.kind, summary: p.summary };
+  }
+  throw new CoachError('changed', 'the proposal changed or needs review');
+}
+
 /**
  * Enqueue a job. Throws CoachError with a code the routes layer maps to an HTTP status:
  * `off`, `busy`, `cap`, `consent`.
@@ -209,6 +222,8 @@ export function enqueue(uid, opts) {
   // Consent is enforced here, server-side, not by the screen that collects it: a UI-only gate
   // is not a gate (FR-08/13).
   if (!S?.coach?.consent?.agreedAt) throw new CoachError('consent', 'the Coach needs your go-ahead first');
+  const readOnly = opts.kind === 'ask' && opts.readOnly === true;
+  if (readOnly) questionContext(uid, opts.proposalId); // before charging the daily cap
 
   // Whose account pays. In instance mode the credential binds to the first profile that spends
   // it and every other profile is refused outright — not warned. A warning would move the
@@ -241,6 +256,7 @@ export function enqueue(uid, opts) {
     uid,
     forgetSeq: forgetSeq.get(uid) || 0,
     kind: opts.kind,                                  // 'create' | 'review' | 'debrief' | 'ask' | 'adapt'
+    readOnly, proposalId: readOnly ? opts.proposalId : null,
     trigger: opts.trigger || 'manual',                // 'manual' | 'scheduled'
     workoutId: opts.workoutId ? String(opts.workoutId).slice(0, 40) : null,
     intake: opts.intake || null,
@@ -391,6 +407,15 @@ async function execute(job) {
     // this person opted in; null otherwise, and the payload then carries no `cohort` at all.
     cohort: (job.kind === 'review' || job.kind === 'debrief') ? cohortForPayload(job.uid) : null
   });
+  if (job.readOnly) {
+    payload.readOnly = true;
+    // Another device can resolve a proposal while the question waits in the queue.
+    try { payload.proposal = questionContext(job.uid, job.proposalId); }
+    catch (e) {
+      if (e.code !== 'changed') throw e;
+      return finish(job, { outcome: 'failed', errorClass: 'changed' });
+    }
+  }
   // The payload is paid for with the instance's key, and it is built from state the client
   // wrote. The builder bounds each field; a payload that is still bigger than any real training
   // history makes is refused here, before a provider is called, rather than sent and billed.
