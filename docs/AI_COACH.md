@@ -780,3 +780,9 @@ changes, dismissal, saving a debrief and undo use the same edit and history func
 the web app. The client never submits a replacement plan. Sharing changes require an
 explicit save. Withdrawing consent cancels in-flight work, clears pending suggestions and
 stops automatic reviews, leaving the synced conversation and existing workouts in place.
+
+The server records a native prompt with its `requestId` before starting the provider call.
+If the app closes while waiting, it can match the last failure or no-change result to that
+message and acknowledge it with `outcome` without re-sending the prompt. Queued messages
+stop if the provider, endpoint or sharing choices change. A late revision cannot restore
+a draft that someone already dismissed or imported.

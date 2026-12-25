@@ -87,7 +87,7 @@ function promptFor(s, pending, body, max) {
   if (action === 'refine') {
     check(msg.length > 0);
     unchanged(pending?.kind === 'create');
-    return { kind: 'create', refine: msg, intake: s.coach.profile };
+    return { kind: 'create', refine: msg, proposalId: pending.id, intake: s.coach.profile };
   }
   unchanged(!pending);
   if (action === 'plan') return { kind: 'create', intake: s.coach.profile };
@@ -185,8 +185,11 @@ function apply(uid, original, body, cfg, lib, write) {
     unchanged(last && last.id === body.jobId && ['failed', 'nochange'].includes(last.outcome));
     if (list(s.coach.chat).some(m => m?.pid === last.id)) return;
     const failed = last.outcome === 'failed';
+    const fallback = last.errorClass === 'changed'
+      ? 'The proposal or sharing settings changed on another device. Review them before trying again.'
+      : 'Coach could not finish that request. Please try again.';
     lib.appendChat(s, { role: 'coach', pid: last.id, kind: failed ? 'error' : 'nochange',
-      text: failed ? last.message || 'Coach could not finish that request. Please try again.'
+      text: failed ? last.message || fallback
         : last.reading || 'I would keep your plan as it is for now.' });
   } else {
     check(prompts.has(action) && (body.text == null || typeof body.text === 'string'));
@@ -197,7 +200,15 @@ function apply(uid, original, body, cfg, lib, write) {
   s._ts = lib.stampChange(original, s);
   // Leave room for ancestry and edit stamps. Check before charging a provider request.
   check(Buffer.byteLength(JSON.stringify(s)) < 5 * 1024 * 1024 - 16384, 'too-large', 413);
-  if (opts) jobs.enqueue(uid, opts);
+  if (opts) {
+    jobs.enqueue(uid, opts, id => {
+      // A relaunched phone can identify a failure or a no-change answer even
+      // if the request finished while the app was closed.
+      s.coach.chat.at(-1).requestId = id;
+      write(uid, original, s);
+    });
+    return;
+  }
   write(uid, original, s);
   // Resolve only after the profile and its history have been durably saved.
   if (resolve) jobs.resolvePending(uid, resolve);

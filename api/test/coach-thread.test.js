@@ -71,6 +71,7 @@ test('the paired conversation keeps the plan and owns its history from setup thr
   await send(first, 'plan', {}, 409);
   const creating = await send(ready, 'plan');
   assert.equal(creating.job.kind, 'create');
+  assert.equal(creating.coach.chat.at(-1).requestId, creating.job.id);
   const plan = await settle();
   assert.equal(plan.pending.kind, 'create');
   assert.equal(plan.pending.canSchedule, true);
@@ -120,6 +121,74 @@ test('the paired conversation keeps the plan and owns its history from setup thr
   assert.equal(jobs.readState(uid).workouts.length, 1);
   assert.equal((await client('other-profile').request()).consent, false);
   assert.equal((await client('other-profile').request()).coach.chat.length, 0);
+});
+
+test('a draft dismissed by another device stays dismissed even if its revision finishes later', async () => {
+  const uid = 'mobile-revise-late';
+  const { request, send, settle } = client(uid);
+  writeState(root, uid, sampleState({ coach: null }));
+  const ready = await send(await request(), 'settings', { settings });
+  await send(ready, 'plan');
+  const draft = await settle();
+  const revising = await send(draft, 'refine', { text: 'One less workout' });
+  assert.ok(revising.job);
+  jobs.resolvePending(uid, { id: draft.pending.id, dismissed: true });
+  const finished = await settle();
+  assert.equal(finished.pending, null);
+  assert.equal(finished.last.errorClass, 'changed');
+  assert.equal(finished.last.id, finished.coach.chat.at(-1).requestId);
+  const recovered = await send(finished, 'outcome', { jobId: finished.last.id });
+  const again = await send(recovered, 'outcome', { jobId: finished.last.id });
+  assert.equal(again.coach.chat.filter(m => m.pid === finished.last.id).length, 1);
+  assert.equal(again.coach.chat.at(-1).kind, 'error');
+});
+
+test('a failed profile write cannot charge a request or leave a job running', async () => {
+  const uid = 'mobile-write-rejected';
+  writeState(root, uid, sampleState());
+  assert.throws(() => jobs.enqueue(uid, { kind: 'ask', note: 'Example' }, () => {
+    throw new Error('write rejected');
+  }), /write rejected/);
+  const status = jobs.status(uid);
+  assert.equal(status.job, null);
+  assert.equal(status.last, null);
+  assert.equal(status.cap.used, 0);
+});
+
+test('a queued native message cannot go to an endpoint the user did not approve', async () => {
+  const { adapterFor } = await import('../coach/adapters/index.js');
+  const adapter = adapterFor('fixture');
+  const original = adapter.invoke;
+  let release;
+  const held = new Promise(r => { release = r; });
+  let calls = 0;
+  adapter.invoke = async () => {
+    calls++;
+    await held;
+    return { code: 0, text: '{"coach_contract":1,"nochange":true,"reading":"No changes."}', stderr: '' };
+  };
+  const ids = ['mobile-held-a', 'mobile-held-b', 'mobile-waiting'];
+  try {
+    for (const uid of ids) {
+      const c = client(uid);
+      writeState(root, uid, sampleState({ coach: null }));
+      const ready = await c.send(await c.request(), 'settings', { settings });
+      await c.send(ready, 'review');
+    }
+    assert.equal(jobs.status(ids[2]).job.state, 'queued');
+    cfg.save({ providerOptions: { fixture: { baseUrl: 'https://new.example' } } });
+    release();
+    const [a, b, waiting] = await Promise.all(ids.map(uid => client(uid).settle()));
+    assert.equal(a.last.outcome, 'nochange');
+    assert.equal(b.last.outcome, 'nochange');
+    assert.equal(waiting.last.errorClass, 'changed');
+    assert.equal(waiting.last.id, waiting.coach.chat.at(-1).requestId);
+    assert.equal(calls, 2);
+  } finally {
+    release();
+    cfg.save({ providerOptions: {} });
+    adapter.invoke = original;
+  }
 });
 
 test('cadence is tied to this provider, edits preserve opt-ins, withdrawal clears pending state', async () => {

@@ -25,6 +25,8 @@ import { userMessageFor } from './core/failure.js';
 import { hashPlan } from './core/plan-hash.js';
 import { buildPrompt } from './core/prompt.js';
 import { waitingProposal } from './core/pending.js';
+import { shareOf } from './core/categories.js';
+import { baseUrlFor } from './core/providers.js';
 import { handleFor } from './handle.js';
 import { fetchFor } from './node-fetch.js';
 import { privilegeRefusal, unprivilegedIds } from './adapters/spawn.js';
@@ -210,11 +212,24 @@ function questionContext(uid, id) {
   throw new CoachError('changed', 'the proposal changed or needs review');
 }
 
+// A paired client approves one destination and set of sharing switches. A job can
+// wait behind other profiles for minutes. Keep this comparison only in memory.
+function sharingTarget(s, cfg = cfgStore.load()) {
+  return JSON.stringify([cfg.provider, baseUrlFor(cfg.provider, cfg), cfg.authMode, shareOf(s),
+    !!(cfg.web && cfgStore.providerMeta(cfg).web && s.coach?.web), s.coach?.consent?.version]);
+}
+
+function stillRefining(job) {
+  if (!job.refine || !job.proposalId) return true;
+  const p = readUser(job.uid).pending;
+  return p?.kind === 'create' && p.id === job.proposalId && (!p.expiresAt || p.expiresAt > Date.now());
+}
+
 /**
  * Enqueue a job. Throws CoachError with a code the routes layer maps to an HTTP status:
  * `off`, `busy`, `cap`, `consent`.
  */
-export function enqueue(uid, opts) {
+export function enqueue(uid, opts, savePrompt = null) {
   if (!cfgStore.isEnabled() || !cfgStore.isConnected()) throw new CoachError('off', 'the Coach is not set up on this instance');
   if (inflight.has(uid)) throw new CoachError('busy', 'the Coach is already thinking about your training');
 
@@ -247,16 +262,13 @@ export function enqueue(uid, opts) {
   if (limit > 0 && used >= limit) throw new CoachError('cap', 'daily limit reached');
   if (caps.instanceDaily > 0 && instanceUsedToday() >= caps.instanceDaily) throw new CoachError('cap', 'this instance has reached its daily limit');
 
-  // Spending is what binds: a personal credential (setup token, OAuth) belongs to the first
-  // profile that runs a job on it from here on; an API key binds to nobody and is shared.
-  cfgStore.bindInstanceCredential(uid);
-
   const job = {
     id: crypto.randomBytes(8).toString('hex'),
     uid,
     forgetSeq: forgetSeq.get(uid) || 0,
     kind: opts.kind,                                  // 'create' | 'review' | 'debrief' | 'ask' | 'adapt'
-    readOnly, proposalId: readOnly ? opts.proposalId : null,
+    readOnly, proposalId: readOnly || opts.refine ? opts.proposalId : null,
+    approved: savePrompt ? sharingTarget(S) : null,
     trigger: opts.trigger || 'manual',                // 'manual' | 'scheduled'
     workoutId: opts.workoutId ? String(opts.workoutId).slice(0, 40) : null,
     intake: opts.intake || null,
@@ -278,6 +290,11 @@ export function enqueue(uid, opts) {
     state: 'queued',
     startedAt: Date.now()
   };
+  // Save the paired user's message after all gates, before charging a cap or
+  // contacting the provider. A failed profile write must not start a request.
+  if (savePrompt) savePrompt(job.id);
+  // A personal credential belongs to the first profile that spends it.
+  cfgStore.bindInstanceCredential(uid);
   // The write comes first: if it throws, nothing is left held for a job that was never queued.
   patchUser(uid, { current: { id: job.id, kind: job.kind, state: 'queued', startedAt: job.startedAt } });
   inflight.add(uid);
@@ -371,6 +388,9 @@ async function execute(job) {
   if (!cfgStore.isEnabled()) return finish(job, { outcome: 'failed', errorClass: 'off' });
 
   const cfg = cfgStore.load();
+  if ((job.approved && job.approved !== sharingTarget(S, cfg)) || !stillRefining(job)) {
+    return finish(job, { outcome: 'failed', errorClass: 'changed' });
+  }
   const adapter = adapterFor(cfg.provider);
   if (!adapter) return finish(job, { outcome: 'failed', errorClass: 'off' });
   // The gate again, for the provider this job actually runs on: enqueue asked about the one
@@ -444,6 +464,9 @@ async function execute(job) {
       const errorClass = ctl.signal.aborted ? 'forgotten' : attempt.errorClass;
       return finish(job, { outcome: 'failed', errorClass, detail: attempt.detail || whyUnusable(attempt.errors) });
     }
+    // The website can settle a draft while its revision is being generated.
+    // Do not resurrect it or replace whatever the other device now shows.
+    if (!stillRefining(job)) return finish(job, { outcome: 'failed', errorClass: 'changed' });
     if (attempt.nochange) {
       return finish(job, { outcome: 'nochange', pending: null, detail: null, reading: attempt.reading });
     }
