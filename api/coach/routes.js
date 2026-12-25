@@ -12,7 +12,7 @@ import { adapterFor } from './adapters/index.js';
 import * as chatgptPlan from './chatgpt-plan.js';
 import { disconnectSession, PROVIDER as CHATGPT } from './adapters/chatgpt.js';
 import { canDropPrivileges, privilegeRefusal } from './adapters/spawn.js';
-import { DATA_CATEGORIES } from './core/payload.js';
+import { disclosure, threadRequest } from './thread.js';
 import { validateBaseUrl, validateHeaders, baseUrlFor } from './core/providers.js';
 
 // Job failures the user sees, in the app's own voice. The raw provider detail never reaches
@@ -33,7 +33,7 @@ const HTTP_FOR = { off: 503, busy: 409, changed: 409, cap: 429, consent: 403, sh
 
 // The one Sign in with ChatGPT in flight (admin only, ten-minute window: chatgpt-plan.js).
 let chatgptPending = null;
-export function coachRoutes({ json, readBody, readSession, requireAdmin }) {
+export function coachRoutes({ json, readBody, readSession, requireAdmin, state }) {
   /** Every user route starts the same way: signed in, feature on, feature reachable. The class
    *  goes beside the words, as enqueue's refusal sends it: the app shows its own translated line
    *  for the class, and these English words only where it has none. */
@@ -57,17 +57,19 @@ export function coachRoutes({ json, readBody, readSession, requireAdmin }) {
     // this box is wired to is nobody's business who has not been let in.
     'GET /api/coach/disclosure': async (req, res) => {
       if (!readSession(req)) return json(res, 401, { error: 'not signed in' });
-      const cfg = cfgStore.load();
-      json(res, 200, {
-        provider: cfg.provider,
-        providerLabel: cfgStore.providerMeta(cfg).label,
-        // Where an HTTPS provider's requests go, host only: the app asks once per provider and
-        // host before anything is sent there, and a compatible endpoint is only nameable by it.
-        // Never the path, and the base URL cannot carry credentials (validateBaseUrl).
-        host: hostOf(baseUrlFor(cfg.provider, cfg)),
-        categories: DATA_CATEGORIES,
-        version: 1
-      });
+      json(res, 200, disclosure());
+    },
+
+    'GET /api/coach/thread': async (req, res) => {
+      const user = guard(req, res); if (!user) return;
+      return threadRequest(user.id, undefined, state, (code, data) => json(res, code, data));
+    },
+    'POST /api/coach/thread': async (req, res) => {
+      const user = guard(req, res); if (!user) return;
+      const body = await readBody(req);
+      try {
+        return await threadRequest(user.id, body, state, (code, data) => json(res, code, data));
+      } catch (e) { failEnqueue(res, e); }
     },
 
     'GET /api/coach/status': async (req, res) => {

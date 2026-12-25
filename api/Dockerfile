@@ -11,6 +11,11 @@
 # The stage order matters: Docker builds the *last* stage when none is named, so `default` is
 # deliberately last and `coach` sits above it.
 
+# Compose supplies the same pure plan-editing modules as the web client.
+# A standalone ./api build keeps the existing Coach routes without the native thread.
+FROM scratch AS coachlib
+COPY package.json /package.json
+
 FROM node:26-alpine AS base
 
 # Declared on the base stage so both targets inherit the labels and the healthcheck.
@@ -55,6 +60,9 @@ RUN npm ci --omit=dev --omit=optional && npm cache clean --force
 # else, and one that is missing only shows at boot, as ERR_MODULE_NOT_FOUND.
 COPY server.js push-messages.js nudge.js nudge-copy.js wrapped.js wrapped-copy.js checkin-reminder.js checkin-copy.js verify-error.js password.js rate-limit.js passkeys-store.js device-link.js watch-relay.js media.js queue.js sync-stamps.js durable.js admin-socket.js recover.js net-guard.js permissions.js consent.js share-log.js tokens.js oauth.js budgets.js role-claims.js origin.js shutdown.js ./
 COPY coach ./coach
+COPY package.json /frontend/package.json
+COPY --from=coachlib / /frontend/src/lib/
+RUN ln -s /app /api
 COPY library ./library
 COPY oidc ./oidc
 COPY integrations ./integrations

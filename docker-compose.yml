@@ -12,6 +12,8 @@ services:
     # default rather than build the coach one.
     build:
       context: ./api
+      additional_contexts:
+        coachlib: ./frontend/src/lib
       target: ${API_TARGET:-default}
     restart: unless-stopped
     env_file: .env

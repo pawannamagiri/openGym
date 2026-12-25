@@ -3653,7 +3653,19 @@ const routes = {
   // Routes live in coach/routes.js and are handed the helpers above rather than importing
   // them: they are closures over db and SECRET, and passing them in keeps that module free of
   // a cycle. Every one of them is inert while the feature is unconfigured.
-  ...coachRoutes({ json, readBody, readSession, requireAdmin }),
+  ...coachRoutes({ json, readBody, readSession, requireAdmin, state: {
+    read(uid) {
+      const s = readStateStrict(uid);
+      if (s === UNREADABLE) throw new Error('Coach profile unavailable');
+      return s;
+    },
+    write(uid, current, next) {
+      // The shared Coach edits stamped the changes exactly as a second web
+      // client would. No await between reading that revision and committing it.
+      const result = commitState(uid, current, next, { overRead: true, stamped: true });
+      if (result.status !== 200) throw new Error('Could not save Coach changes');
+    }
+  } }),
 
   /* ---------- integrations ---------- */
   // integrations/routes.js, handed the same helpers. With INTEGRATIONS unset they answer an empty

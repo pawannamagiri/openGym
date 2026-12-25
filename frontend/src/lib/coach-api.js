@@ -292,6 +292,7 @@ export function useCoachStatus(active = true) {
 export const JOB_ERRORS = {
   get off() { return t('The Coach isn’t set up on this instance.') },
   get busy() { return t('The Coach is already thinking about your training.') },
+  get changed() { return t('It changed in the meantime. Open it again.') },
   get cap() { return t('The Coach is taking a rest day. Try again tomorrow.') },
   get consent() { return t('The Coach needs your go-ahead first.') },
   get timeout() { return t('The Coach took too long and gave up.') },

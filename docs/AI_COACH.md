@@ -760,3 +760,23 @@ Coach UI exists anywhere in the client.
 The Coach programs training; it does not practise medicine. It is told never to diagnose, to
 stay conservative when someone describes pain rather than soreness, and to recommend a
 professional. **It is not a doctor or a physiotherapist. If something hurts, ask one.**
+
+## Native Coach conversation
+
+The Compose build also makes the shared web plan editor available to paired native clients.
+Build the API with `docker compose build api` from this fork. For a direct Docker build, use
+`docker build --build-context coachlib=./frontend/src/lib -f api/Dockerfile api`. A build from
+the API directory alone still supports the original Coach endpoints.
+
+`GET /api/coach/thread` returns the signed-in profile's chat, intake and sharing choices,
+recent decisions, current job, live proposal and provider disclosure. It reads the same
+profile and queue as the website. Requests use the existing paired session over HTTPS.
+
+`POST /api/coach/thread` takes the revision, write ID, provider disclosure and exact pending
+ID shown by the app. A conflict requires a fresh read and a new choice. A question beside
+a plan preserves it. A revision is a separate request to change the draft. A plain reply
+is saved to chat before the queue item is cleared. Import, selection of individual review
+changes, dismissal, saving a debrief and undo use the same edit and history functions as
+the web app. The client never submits a replacement plan. Sharing changes require an
+explicit save. Withdrawing consent cancels in-flight work, clears pending suggestions and
+stops automatic reviews, leaving the synced conversation and existing workouts in place.

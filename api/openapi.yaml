@@ -4159,6 +4159,83 @@ paths:
         '429': { $ref: '#/components/responses/CoachRefused' }
         '503': { $ref: '#/components/responses/CoachOff' }
 
+  /api/coach/question:
+    post:
+      tags: [coach]
+      operationId: postCoachQuestion
+      summary: Ask for a text reply without replacing a proposed plan
+      description: Include the exact proposalId when a plan, review or debrief is waiting. The answer carries it until the answer is resolved.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: { type: string }
+                lang: { type: string }
+                proposalId: { type: string, pattern: '^[0-9a-f]{16}$' }
+      responses:
+        '202': { $ref: '#/components/responses/CoachJobQueued' }
+        '400': { description: Invalid question or proposal ID }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Consent required }
+        '409': { description: Busy or waiting item changed }
+        '429': { description: Daily limit reached }
+        '503': { description: Coach unavailable }
+
+  /api/coach/thread:
+    get:
+      tags: [coach]
+      operationId: getCoachThread
+      summary: Read the signed-in profile’s synced chat and current Coach proposal
+      responses:
+        '200': { description: Versioned conversation with profile revision, provider disclosure, status, limits, preferences, chat and history }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '501': { description: This server was built without the shared Coach library }
+        '503': { description: Coach unavailable }
+    post:
+      tags: [coach]
+      operationId: postCoachThread
+      summary: Submit a message or an explicit decision about this revision of the conversation
+      description: |
+        Use the revision, writeID, disclosure and pendingId last reviewed. An ask alongside
+        a proposal is read-only. A refine requests a new version of the unaccepted plan.
+        For a decision, send only the existing proposal ID and choices. The server sources
+        every proposed exercise and change from the signed-in profile's own record.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action, revision]
+              properties:
+                action: { type: string, enum: [ask, plan, refine, review, debrief, import, apply, keep, dismiss, read, undo, outcome, settings, remember] }
+                revision: { type: integer, minimum: 0 }
+                writeID: { type: string }
+                disclosure: { type: object }
+                pendingId: { type: string }
+                text: { type: string }
+                workoutId: { type: string }
+                schedule: { type: boolean }
+                accepted: { type: array, items: { type: string } }
+                settings: { type: object }
+                jobId: { type: string }
+                messageId: { type: string }
+                index: { type: integer }
+      responses:
+        '200': { description: Updated conversation. Queued work is visible under job. }
+        '400': { description: Invalid selection or message }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Consent required }
+        '409': { description: Refresh the conversation before making another choice }
+        '413': { description: Profile too large }
+        '429': { description: Daily limit reached }
+        '501': { description: Shared Coach library unavailable }
+        '503': { description: Coach unavailable }
+
   /api/coach/ask:
     post:
       tags: [coach]

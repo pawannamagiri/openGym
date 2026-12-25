@@ -119,12 +119,28 @@ const BUILTIN: Set<unknown> = new Set(CATALOGUE)
 export function registerCustom(list: unknown): void {
   customIds.forEach(id => {
     delete EXIDX[id]
-    const builtIn = CATALOGUE.find(ex => ex.id === id)
+    const builtIn = CATALOGUE_BY_ID.get(id)
     if (builtIn) EXIDX[id] = builtIn
   })
   const xs = (Array.isArray(list) ? list : []).filter(e => e && e.id != null)
   customIds = new Set(xs.map(e => e.id))
   xs.forEach(e => { EXIDX[e.id] = e })
+}
+
+// A shared Node process serves several profiles. Limit catalogue changes to one
+// synchronous operation and restore the prior caller's entries even on an error.
+export function withCustomExercises<T>(list: unknown, run: () => T): T {
+  if (!customIds.size && (!Array.isArray(list) || !list.length)) return run()
+  const previous = [...customIds].map(id => EXIDX[id])
+  // A custom id cannot stand for an inherited property or a read-only drawing alias.
+  const own = (Array.isArray(list) ? list : []).filter(e => typeof e?.id === 'string' &&
+    e.id && !Object.hasOwn(Object.prototype, e.id) && !Object.hasOwn(EXALIAS, e.id))
+  try {
+    registerCustom(own)
+    return run()
+  } finally {
+    registerCustom(previous)
+  }
 }
 
 // A built-in catalogue entry itself (never a copy, a snapshot or a custom one). Those objects never
